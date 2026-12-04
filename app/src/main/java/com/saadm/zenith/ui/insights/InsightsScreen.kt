@@ -227,7 +227,7 @@ private fun BudgetHealthCard(state: InsightsState, onOpenBudgets: () -> Unit) {
     val budgets = state.budgets
     val worst = worstBudgets(budgets.categories)
     val onTrack = budgets.categories.count { it.status == BudgetStatus.ON_TRACK }
-    ZenithCard {
+    ZenithCard(onClick = onOpenBudgets) {
         SectionHeader("Budget health", actionLabel = "All budgets", onAction = onOpenBudgets)
         if (budgets.categories.isEmpty()) {
             Text("No budgets for this month.", style = ZenithType.body, color = colors.inkMuted)
@@ -291,7 +291,7 @@ private fun WhereItWentCard(state: InsightsState) {
 @Composable
 private fun SharedMoneyCard(shared: SharedBalanceSummary, today: LocalDate, onOpenPayees: () -> Unit) {
     val colors = zenithColors()
-    ZenithCard {
+    ZenithCard(onClick = onOpenPayees) {
         SectionHeader("Shared money", actionLabel = "Open", onAction = onOpenPayees)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
             Column(Modifier.weight(1f)) {

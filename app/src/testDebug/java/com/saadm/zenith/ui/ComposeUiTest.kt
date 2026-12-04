@@ -1,5 +1,7 @@
 package com.saadm.zenith.ui
 
+import androidx.compose.material3.Text
+import com.saadm.zenith.ui.components.ZenithCard
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import androidx.compose.ui.platform.LocalContext
@@ -252,6 +254,14 @@ class ComposeUiTest {
         assertNull(vibrationOnAKey())
         on = true
         assertNotNull(vibrationOnAKey())
+    }
+
+    @Test
+    fun aTapAnywhereOnATappableCardOpensIt() {
+        var opened = 0
+        compose.setContent { ZenithTheme { ZenithCard(onClick = { opened++ }) { Text("Nothing spent") } } }
+        click(compose.onNodeWithText("Nothing spent"))
+        assertEquals(1, opened)
     }
 
     @Test
