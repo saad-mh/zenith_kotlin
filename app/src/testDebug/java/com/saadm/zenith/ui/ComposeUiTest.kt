@@ -8,11 +8,14 @@ import com.saadm.zenith.domain.model.SplitMode
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.unit.dp
 import com.saadm.zenith.data.entity.TransactionEntity
 import com.saadm.zenith.domain.transaction.TxnItems
 import com.saadm.zenith.domain.transaction.TxnNames
 import com.saadm.zenith.ui.components.TxnItemRow
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -185,27 +188,50 @@ class ComposeUiTest {
         assertEquals(listOf(300L), vm.form.value.shares()!!.values.toList())
     }
 
+    private fun entry(id: Long, note: String) = TransactionEntity(
+        id = id, amount = 400, type = TxnType.EXPENSE, transactedAt = id, createdAt = id, updatedAt = id,
+        categoryId = 1, payeeId = null, accountId = null, note = note, receiptUri = null
+    )
+
     @Test
-    fun aRowOpensOnTapAndAsksToDeleteOnlyAfterALongSwipeLeft() {
+    fun swipingShowsDeleteEveryTimeAndOnlyOneRowStandsOpen() {
         var opened = 0
-        var asked = 0
-        val row = TxnItems.of(
-            listOf(
-                TransactionEntity(
-                    id = 1, amount = 400, type = TxnType.EXPENSE, transactedAt = 0, createdAt = 0, updatedAt = 0,
-                    categoryId = 1, payeeId = null, accountId = null, note = "Chai", receiptUri = null
-                )
-            ),
-            TxnNames(mapOf(1L to "Food"))
-        ).single()
-        compose.setContent { ZenithTheme { TxnItemRow(row, onClick = { opened++ }, onDelete = { asked++ }) } }
-        compose.onNodeWithText("Chai").performTouchInput { swipeLeft(startX = right, endX = right - 40.dp.toPx()) }
+        val asked = mutableListOf<String>()
+        val rows = TxnItems.of(listOf(entry(1, "Chai"), entry(2, "Bus")), TxnNames(mapOf(1L to "Food")))
+        compose.setContent {
+            ZenithTheme {
+                val swiped = remember { mutableStateOf<Long?>(null) }
+                Column {
+                    rows.forEach { row ->
+                        TxnItemRow(row, onClick = { opened++ }, onDelete = { asked += row.title }, swiped = swiped)
+                    }
+                }
+            }
+        }
+        fun swipe(name: String, left: Boolean) {
+            compose.onNodeWithText(name).performTouchInput { if (left) swipeLeft() else swipeRight() }
+            compose.waitForIdle()
+        }
+        // Open, shut without touching Delete, and again: nothing is asked and nothing sticks.
+        repeat(3) {
+            swipe("Chai", left = true)
+            compose.onNodeWithText("Delete").assertIsDisplayed()
+            swipe("Chai", left = false)
+            compose.onNodeWithText("Delete").assertDoesNotExist()
+        }
+        swipe("Chai", left = true)
+        swipe("Bus", left = true)
+        compose.onAllNodesWithText("Delete").assertCountEquals(1)
+        compose.onNodeWithText("Delete").performClick()
         compose.waitForIdle()
-        assertEquals(0, asked)
-        compose.onNodeWithText("Chai").performTouchInput { swipeLeft() }
+        assertEquals(listOf("Bus"), asked)
+        compose.onNodeWithText("Delete").assertDoesNotExist()
+        // A tap closes an open row first; the next one opens the entry.
+        swipe("Chai", left = true)
+        click(compose.onNodeWithText("Bus"))
         compose.waitForIdle()
-        assertEquals(1, asked)
-        click(compose.onNodeWithText("Chai"))
+        assertEquals(0, opened)
+        click(compose.onNodeWithText("Bus"))
         assertEquals(1, opened)
     }
 

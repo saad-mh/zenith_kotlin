@@ -1,5 +1,8 @@
 package com.saadm.zenith.ui.home
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.MutableState
 import com.saadm.zenith.ui.transactions.rememberTxnSheetState
 import com.saadm.zenith.ui.transactions.TxnSheets
 import com.saadm.zenith.domain.transaction.TxnItem
@@ -94,6 +97,7 @@ fun HomeScreen(
         onOpen = { sheets.open(it, onEdit) },
         onDetails = { sheets.detailsId = it },
         onDelete = { sheets.deleteId = it },
+        swiped = sheets.swiped,
         onRemind = { line -> PayeeReminder.textFor(line.name, line.net)?.let(context::shareText) },
         modifier = Modifier
             .fillMaxSize()
@@ -117,7 +121,8 @@ private fun OverviewContent(
     onAdd: () -> Unit = {},
     onOpen: (TxnItem) -> Unit = {},
     onDetails: (Long) -> Unit = {},
-    onDelete: (Long) -> Unit = {}
+    onDelete: (Long) -> Unit = {},
+    swiped: MutableState<Long?> = remember { mutableStateOf(null) }
 ) {
     val colors = zenithColors()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
@@ -161,7 +166,8 @@ private fun OverviewContent(
                         item,
                         onClick = { onOpen(item) },
                         onDetails = { onDetails(item.txn.id) },
-                        onDelete = { onDelete(item.txn.id) }
+                        onDelete = { onDelete(item.txn.id) },
+                        swiped = swiped
                     )
                 }
             }
