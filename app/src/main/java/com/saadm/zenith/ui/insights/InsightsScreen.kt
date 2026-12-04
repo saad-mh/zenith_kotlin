@@ -1,5 +1,13 @@
 package com.saadm.zenith.ui.insights
 
+import com.saadm.zenith.ui.transactions.rememberTxnSheetState
+import com.saadm.zenith.ui.transactions.TxnSheets
+import com.saadm.zenith.ui.components.TxnItemRow
+import com.saadm.zenith.ui.components.DayHeader
+import androidx.compose.runtime.key
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
@@ -82,28 +90,73 @@ fun InsightsScreen(
     onOpenPayees: () -> Unit = {},
     onOpenCategories: () -> Unit = {},
     onAdd: () -> Unit = {},
+    onOpenTransactions: () -> Unit = {},
+    onEdit: (Long) -> Unit = {},
+    onRepeat: (Long) -> Unit = {},
     viewModel: InsightsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val sheets = rememberTxnSheetState()
     Column(Modifier.fillMaxSize()) {
         // Outside the scroll, so the title and month switcher stay put.
         Header(state, viewModel::previousMonth, viewModel::nextMonth)
-        val scroll = Modifier
-            .verticalScroll(rememberScrollState())
-            .padding(ZenithSpacing.space4)
-            .padding(bottom = LocalBottomBarInset.current)
         state?.takeIf { !it.history.enough }?.let {
-            NotEnoughHistory(it.history, it.summary.expense, onAdd, scroll)
-        }
-        state?.takeIf { it.history.enough }?.let {
-            InsightsContent(
-                state = it,
-                onOpenBudgets = onOpenBudgets,
-                onOpenPayees = onOpenPayees,
-                onOpenCategories = onOpenCategories,
-                modifier = scroll
+            NotEnoughHistory(
+                it.history, it.summary.expense, onAdd,
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(ZenithSpacing.space4)
+                    .padding(bottom = LocalBottomBarInset.current)
             )
         }
+        state?.takeIf { it.history.enough }?.let { loaded ->
+            // A month's figures arrive together, so they fade in together. A new Animatable starts clear, so no
+            // frame shows the new month at full strength first. At animator scale 0 it is instant.
+            val fade = remember(loaded.period) { Animatable(0f) }
+            LaunchedEffect(fade) { fade.animateTo(1f, tween(MONTH_FADE_MILLIS)) }
+            // Lazy, so a month with hundreds of entries only builds the rows on screen.
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade.value },
+                contentPadding = PaddingValues(
+                    start = ZenithSpacing.space4,
+                    top = ZenithSpacing.space4,
+                    end = ZenithSpacing.space4,
+                    bottom = ZenithSpacing.space4 + LocalBottomBarInset.current
+                ),
+                verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)
+            ) {
+                item {
+                    InsightsContent(
+                        state = loaded,
+                        onOpenBudgets = onOpenBudgets,
+                        onOpenPayees = onOpenPayees,
+                        onOpenCategories = onOpenCategories
+                    )
+                }
+                item { SectionHeader("Transactions", actionLabel = "Search", onAction = onOpenTransactions) }
+                if (loaded.days.isEmpty()) {
+                    item { Text("Nothing recorded in this month.", style = ZenithType.body, color = zenithColors().inkMuted) }
+                }
+                items(loaded.days, key = { it.date.toEpochDay() }) { day ->
+                    Column {
+                        DayHeader(dayLabel(day.date, loaded.today), day.total)
+                        day.items.forEach { item ->
+                            key(item.txn.id) {
+                                TxnItemRow(
+                                    item,
+                                    onClick = { sheets.open(item, onEdit) },
+                                    onDetails = { sheets.detailsId = item.txn.id },
+                                    onDelete = { sheets.deleteId = item.txn.id }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    state?.let { loaded ->
+        TxnSheets(sheets, loaded.days.flatMap { it.items }, loaded.names, loaded.today, onEdit, onRepeat, viewModel::delete)
     }
 }
 
@@ -141,11 +194,7 @@ private fun InsightsContent(
     onOpenCategories: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // A month's figures arrive together, so they fade in together. A new Animatable starts clear, so no frame
-    // shows the new month at full strength first. At animator scale 0 it is instant.
-    val fade = remember(state.period) { Animatable(0f) }
-    LaunchedEffect(fade) { fade.animateTo(1f, tween(MONTH_FADE_MILLIS)) }
-    Column(modifier.graphicsLayer { alpha = fade.value }, verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
         CashFlow(state)
         if (state.history.trendReady(state.today)) TrendCard(state)
         WhereItWentCard(state)

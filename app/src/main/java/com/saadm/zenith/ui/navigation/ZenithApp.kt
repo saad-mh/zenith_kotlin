@@ -119,7 +119,10 @@ fun TabsPage(pushes: Pushes, transitionDurationMillis: Int, transitionStyle: Tra
                         onOpenBudgets = pushes.budgets,
                         onOpenPayees = pushes.payees,
                         onOpenCategories = pushes.categories,
-                        onAdd = pushes.add
+                        onAdd = pushes.add,
+                        onOpenTransactions = pushes.transactions,
+                        onEdit = pushes.edit,
+                        onRepeat = pushes.repeat
                     )
                 }
                 composable(Destination.Settings.route) {

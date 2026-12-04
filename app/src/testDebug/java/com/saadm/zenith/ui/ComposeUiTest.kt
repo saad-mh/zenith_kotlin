@@ -1,5 +1,8 @@
 package com.saadm.zenith.ui
 
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToNodeAction
+import com.saadm.zenith.ui.insights.InsightsScreen
 import androidx.compose.material3.Text
 import com.saadm.zenith.ui.components.ZenithCard
 import org.junit.Assert.assertNotNull
@@ -194,6 +197,27 @@ class ComposeUiTest {
         compose.waitForIdle()
         compose.onNodeWithContentDescription("You share").assertTextContains("1", substring = true)
         assertEquals(listOf(300L), vm.form.value.shares()!!.values.toList())
+    }
+
+    private fun entry(id: Long, note: String) = TransactionEntity(
+        id = id, amount = 400, type = TxnType.EXPENSE, transactedAt = id, createdAt = id, updatedAt = id,
+        categoryId = 1, payeeId = null, accountId = null, note = note, receiptUri = null
+    )
+
+    @Test
+    fun insightsListsTheShownMonthsEntries() {
+        val now = System.currentTimeMillis()
+        runBlocking {
+            (1L..5L).forEach { graph.transactions.save(entry(it, "Chai $it").copy(transactedAt = now)) }
+            graph.transactions.save(entry(6, "Old rent").copy(transactedAt = now - 70L * 24 * 60 * 60 * 1000))
+        }
+        val vm = graph.insights()
+        compose.setContent { ZenithTheme { InsightsScreen(viewModel = vm) } }
+        awaitUntil { vm.state.value != null }
+        compose.waitForIdle()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Chai 1"))
+        compose.onNodeWithText("Chai 1").assertIsDisplayed()
+        assertEquals(5, vm.state.value!!.days.sumOf { it.items.size })
     }
 
     @Test
