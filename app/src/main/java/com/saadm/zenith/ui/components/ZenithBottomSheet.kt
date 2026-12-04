@@ -3,11 +3,10 @@ package com.saadm.zenith.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,8 +29,8 @@ import com.saadm.zenith.ui.theme.ZenithType
 import com.saadm.zenith.ui.theme.zenithColors
 
 /**
- * Bottom card with rounded top corners and a grab handle. With [fill] it takes the full height
- * and [ColumnScope] content can spread itself out.
+ * Bottom card with rounded top corners and a grab handle. With [fill] it takes the full height and
+ * the content gets all of it, unpadded, and does its own scrolling.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,17 +48,22 @@ fun ZenithBottomSheet(
         containerColor = zenithColors().surface,
         dragHandle = { ZenithGrabHandle() }
     ) {
-        BoxWithConstraints(Modifier.imePadding()) {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .then(if (fill) Modifier.heightIn(min = maxHeight) else Modifier)
-                    .padding(horizontal = ZenithSpacing.space4)
-                    .padding(bottom = ZenithSpacing.space4),
-                verticalArrangement = if (fill) Arrangement.SpaceBetween else Arrangement.spacedBy(ZenithSpacing.space3),
-                content = content
-            )
-        }
+        Column(
+            modifier = Modifier
+                .imePadding()
+                .then(
+                    if (fill) {
+                        Modifier.fillMaxSize()
+                    } else {
+                        Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = ZenithSpacing.space4)
+                            .padding(bottom = ZenithSpacing.space4)
+                    }
+                ),
+            verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space3),
+            content = content
+        )
     }
 }
 

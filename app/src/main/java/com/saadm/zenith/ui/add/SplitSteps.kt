@@ -1,5 +1,18 @@
 package com.saadm.zenith.ui.add
 
+import com.saadm.zenith.ui.components.Lu
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import com.saadm.zenith.ui.components.ZenithTextField
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -35,6 +48,25 @@ import com.saadm.zenith.ui.theme.ZenithSpacing
 import com.saadm.zenith.ui.theme.ZenithType
 import com.saadm.zenith.ui.theme.zenithColors
 
+/** One step back, as a chevron. */
+@Composable
+fun BackButton(description: String, onBack: () -> Unit) {
+    val colors = zenithColors()
+    IconButton(onClick = onBack, modifier = Modifier.size(44.dp).background(colors.surfaceSunken, CircleShape)) {
+        Icon(painterResource(Lu.lucide_ic_chevron_left), contentDescription = description, tint = colors.ink, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** The chevron with the step's heading beside it. */
+@Composable
+fun StepHeader(heading: String, backDescription: String, onBack: () -> Unit, style: TextStyle = ZenithType.subheading) {
+    // The top padding keeps the round button clear of the edge the step scrolls under.
+    Row(Modifier.padding(top = ZenithSpacing.space1), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space3)) {
+        BackButton(backDescription, onBack)
+        Text(heading, style = style, color = zenithColors().ink)
+    }
+}
+
 /** A field and button that creates a person and selects them. */
 @Composable
 fun NewPersonRow(onAdd: (String) -> Unit) {
@@ -62,8 +94,7 @@ fun WhoStep(
     onNext: () -> Unit
 ) {
     val colors = zenithColors()
-    ZenithTextButton("Back to amount", onBack)
-    Text("Who's in this one?", style = ZenithType.subheading, color = colors.ink)
+    StepHeader("Who's in this one?", "Back to amount", onBack)
     payees.forEach { payee ->
         val chosen = payee.id in form.people
         ListRow(
@@ -99,8 +130,7 @@ fun SplitStep(
     val shares = form.shares()
     val othersOwe = shares?.values?.sum() ?: 0L
 
-    ZenithTextButton("Back to who", onBack)
-    Text(MoneyFormatter.format(total).text, style = ZenithType.display, color = colors.ink)
+    StepHeader(MoneyFormatter.format(total).text, "Back to who", onBack, ZenithType.display)
     Text("You paid · split ${people.size + 1} ways", style = ZenithType.caption, color = colors.inkMuted)
     SegmentedControl(
         options = listOf("Equally", "By items", "Custom"),
@@ -108,19 +138,15 @@ fun SplitStep(
         onSelect = { index -> onChange { it.copy(splitMode = SplitMode.entries[index]) } }
     )
 
-    if (form.splitMode == SplitMode.CUSTOM) {
-        people.forEach { id ->
-            AmountField(
-                value = form.custom[id].orEmpty(),
-                onValueChange = { typed -> onChange { it.copy(custom = it.custom + (id to typed)) } },
-                label = "${names[id] ?: "Someone"} owes"
-            )
-        }
-    }
     if (form.splitMode == SplitMode.BY_ITEMS) {
         form.items.forEachIndexed { index, item ->
             fun replace(next: DraftItem) = onChange { it.copy(items = it.items.toMutableList().also { list -> list[index] = next }) }
-            AmountField(item.amount, { replace(item.copy(amount = it)) }, label = "Item ${index + 1}")
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
+                AmountField(item.amount, { replace(item.copy(amount = it)) }, Modifier.weight(1f), label = "Item ${index + 1}")
+                IconButton(onClick = { onChange { it.copy(items = it.items - item) } }, modifier = Modifier.size(44.dp)) {
+                    Icon(painterResource(Lu.lucide_ic_trash_2), contentDescription = "Remove item ${index + 1}", tint = colors.inkMuted, modifier = Modifier.size(20.dp))
+                }
+            }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2),
                 verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)
@@ -134,7 +160,6 @@ fun SplitStep(
                     )
                 }
             }
-            ZenithTextButton("Remove item ${index + 1}", { onChange { it.copy(items = it.items - item) } })
         }
         ZenithTextButton(
             "Add item",
@@ -143,19 +168,33 @@ fun SplitStep(
         Text("Anything not listed is shared equally.", style = ZenithType.caption, color = colors.inkMuted)
     }
 
+    val custom = form.splitMode == SplitMode.CUSTOM
     if (shares == null) {
-        Text("These add up to more than the total.", style = ZenithType.bodyStrong, color = colors.negative)
-    } else {
-        ListRow(title = "You", subtitle = "Your share", trailing = { AmountText(total - othersOwe) })
-        people.forEach { id ->
-            val name = names[id] ?: "Someone"
+        Text("These don't add up to the total.", style = ZenithType.bodyStrong, color = colors.negative)
+    }
+    // In a custom split each person's row holds its own field, and stays while the figures are wrong.
+    if (shares != null || custom) {
+        (listOf(YOU) + people).forEach { id ->
+            val name = if (id == YOU) "You" else names[id] ?: "Someone"
+            val share = shares?.let { if (id == YOU) total - othersOwe else it[id] ?: 0L }
             ListRow(
                 title = name,
-                subtitle = "Owes you",
-                leading = { Avatar(name, Modifier.clearAndSetSemantics {}) },
-                trailing = { AmountText(shares[id] ?: 0L) }
+                subtitle = if (id == YOU) "Your share" else "Owes you",
+                leading = if (id == YOU) null else {
+                    { Avatar(name, Modifier.clearAndSetSemantics {}) }
+                },
+                trailing = {
+                    if (custom) {
+                        ShareField(name, form.custom[id].orEmpty(), share) { next -> onChange { it.copy(custom = it.custom + (id to next)) } }
+                    } else {
+                        AmountText(share ?: 0L)
+                    }
+                }
             )
         }
+        if (custom) Text("Blank fields share what's left.", style = ZenithType.caption, color = colors.inkMuted)
+    }
+    if (shares != null) {
         ListRow(
             title = "Others owe you",
             trailing = { AmountText(othersOwe, signed = true, tone = AmountTone.Positive, style = ZenithType.heading) }
@@ -171,5 +210,20 @@ fun SplitStep(
         onSave,
         Modifier.fillMaxWidth(),
         enabled = othersOwe > 0
+    )
+}
+
+/** One typed share. A blank field shows [left], what it will be saved as. */
+@Composable
+private fun ShareField(name: String, typed: String, left: Long?, onType: (String) -> Unit) {
+    ZenithTextField(
+        value = typed,
+        onValueChange = onType,
+        label = null,
+        modifier = Modifier.width(148.dp).semantics { contentDescription = "$name share" },
+        prefix = "₹",
+        placeholder = left?.let(MoneyFormatter::plain),
+        error = if (typed.isNotBlank() && typedShare(typed) == null) "Not an amount" else null,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     )
 }

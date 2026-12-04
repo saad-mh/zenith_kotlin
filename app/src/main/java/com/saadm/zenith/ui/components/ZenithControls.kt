@@ -1,5 +1,6 @@
 package com.saadm.zenith.ui.components
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import android.view.HapticFeedbackConstants
@@ -67,7 +68,9 @@ fun FilterChip(
         Text(
             text = label,
             style = ZenithType.body.copy(fontWeight = FontWeight.Medium),
-            color = content
+            color = content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

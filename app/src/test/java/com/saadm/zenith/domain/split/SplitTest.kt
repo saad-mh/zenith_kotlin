@@ -16,8 +16,14 @@ class SplitTest {
 
     @Test
     fun customCannotExceedTheTotal() {
-        assertEquals(mapOf(1L to 700L), Split.custom(1000, mapOf(1L to 700L)))
-        assertNull(Split.custom(1000, mapOf(1L to 700L, 2L to 301L)))
+        assertEquals(mapOf(1L to 700L), Split.custom(1000, listOf(1L), mapOf(1L to 700L)))
+        assertNull(Split.custom(1000, listOf(1L, 2L), mapOf(1L to 700L, 2L to 301L)))
+        // Blank people, the user among them, share what is left; odd paise stay with the user.
+        assertEquals(mapOf(1L to 700L, 2L to 150L), Split.custom(1000, listOf(1L, 2L), mapOf(1L to 700L)))
+        assertEquals(mapOf(1L to 333L, 2L to 333L), Split.custom(1000, listOf(1L, 2L), emptyMap()))
+        assertEquals(mapOf(1L to 600L), Split.custom(1000, listOf(1L), mapOf(YOU to 400L)))
+        // The user typed a share, so one blank friend takes the rest; with nobody blank it must add up.
+        assertNull(Split.custom(1000, listOf(1L), mapOf(YOU to 400L, 1L to 500L)))
     }
 
     @Test

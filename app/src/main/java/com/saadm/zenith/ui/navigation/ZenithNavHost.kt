@@ -145,7 +145,11 @@ fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
                 navArgument(REPEAT_ARG) { type = NavType.BoolType; defaultValue = false }
             )
         ) {
-            AddTransactionFlow(onDismissRequest = { navController.popBackStack() })
+            AddTransactionFlow(
+                onDismissRequest = { navController.popBackStack() },
+                transitionDurationMillis = transitionDurationMillis,
+                transitionStyle = transitionStyle
+            )
         }
     }
 }

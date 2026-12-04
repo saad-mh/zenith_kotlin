@@ -42,14 +42,21 @@ data class AddForm(
     val splitMode: SplitMode = SplitMode.EQUAL,
     val custom: Map<Long, String> = emptyMap(),
     val items: List<DraftItem> = emptyList(),
-    val sendRequest: Boolean = false
+    val sendRequest: Boolean = false,
+    /** The Split chip: the amount screen leads on to who shares it. Only a new expense can be split. */
+    val split: Boolean = false
 ) {
     /** What each of [people] owes, or null when the typed figures don't fit the total. */
     fun shares(): Map<Long, Long>? {
         val total = paise ?: return emptyMap()
         return when (splitMode) {
             SplitMode.EQUAL -> Split.equal(total, people)
-            SplitMode.CUSTOM -> Split.custom(total, people.associateWith { MoneyFormatter.parse(custom[it].orEmpty()) ?: 0L })
+            SplitMode.CUSTOM -> {
+                val typed = (listOf(YOU) + people).filter { custom[it].orEmpty().isNotBlank() }
+                    .associateWith { typedShare(custom.getValue(it)) }
+                if (typed.values.any { it == null }) null
+                else Split.custom(total, people, typed.mapValues { it.value!! })
+            }
             SplitMode.BY_ITEMS -> Split.byItems(
                 total,
                 people,
@@ -85,6 +92,20 @@ data class AddForm(
             needsPayee && payeeId == null -> "Choose a person"
             else -> null
         }
+}
+
+/** A typed share in paise, nothing included. Null when it isn't an amount. */
+fun typedShare(text: String): Long? =
+    MoneyFormatter.parse(text) ?: 0L.takeIf { text.any { it == '0' } && text.all { it == '0' || it == '.' } }
+
+/** Where the amount screen's main button leads. */
+enum class AmountNext { Save, Person, Sharing }
+
+/** A new due or payment always asks who. An old or repeated one only when nobody is set. */
+fun AddForm.amountNext(isEdit: Boolean, isRepeat: Boolean): AmountNext = when {
+    split && !isEdit && type == TxnType.EXPENSE -> AmountNext.Sharing
+    needsPayee && (payeeId == null || (!isEdit && !isRepeat)) -> AmountNext.Person
+    else -> AmountNext.Save
 }
 
 /** The category last used for this merchant or note, if there is one. */

@@ -18,8 +18,22 @@ object Split {
     fun equal(total: Long, others: List<Long>): Map<Long, Long> =
         others.associateWith { total / (others.size + 1) }
 
-    fun custom(total: Long, amounts: Map<Long, Long>): Map<Long, Long>? =
-        amounts.takeIf { it.values.all { amount -> amount >= 0 } && it.values.sum() <= total }
+    /**
+     * [typed] figures stand, the user's under [YOU]; everyone left blank shares the rest equally. With
+     * nobody blank the figures must make the total.
+     */
+    fun custom(total: Long, others: List<Long>, typed: Map<Long, Long>): Map<Long, Long>? {
+        val everyone = listOf(YOU) + others
+        val fixed = typed.filterKeys { it in everyone }
+        val left = total - fixed.values.sum()
+        if (left < 0 || fixed.values.any { it < 0 }) return null
+        val blank = everyone.filter { it !in fixed }
+        if (blank.isEmpty()) return if (left == 0L) others.associateWith { fixed.getValue(it) } else null
+        val each = left / blank.size
+        // Odd paise go to the first blank one, which is the user when blank.
+        val odd = left - each * blank.size
+        return others.associateWith { fixed[it] ?: (each + if (it == blank.first()) odd else 0L) }
+    }
 
     /** Each item is shared by its participants. Whatever the items leave over (tax, tip) is shared by all. */
     fun byItems(total: Long, others: List<Long>, items: List<SplitItem>): Map<Long, Long>? {
