@@ -1,5 +1,10 @@
 package com.saadm.zenith.ui.insights
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import com.saadm.zenith.ui.components.Lu
 import com.saadm.zenith.ui.common.LocalBottomBarInset
 import androidx.compose.ui.unit.dp
@@ -11,7 +16,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
-import com.saadm.zenith.ui.components.TotalAmount
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -70,6 +74,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 private const val OLDEST_SHOWN = 3
+private const val MONTH_FADE_MILLIS = 280
 
 @Composable
 fun InsightsScreen(
@@ -136,7 +141,11 @@ private fun InsightsContent(
     onOpenCategories: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
+    // A month's figures arrive together, so they fade in together. A new Animatable starts clear, so no frame
+    // shows the new month at full strength first. At animator scale 0 it is instant.
+    val fade = remember(state.period) { Animatable(0f) }
+    LaunchedEffect(fade) { fade.animateTo(1f, tween(MONTH_FADE_MILLIS)) }
+    Column(modifier.graphicsLayer { alpha = fade.value }, verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
         CashFlow(state)
         if (state.history.trendReady(state.today)) TrendCard(state)
         WhereItWentCard(state)
@@ -174,7 +183,7 @@ private fun CashFlow(state: InsightsState) {
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Column {
             Text(range.uppercase(), style = ZenithType.caption, color = colors.inkMuted)
-            TotalAmount(summary.net, signed = true)
+            AmountText(summary.net, signed = true, style = ZenithType.display)
         }
         Column(horizontalAlignment = Alignment.End) {
             Text("SPENT/DAY", style = ZenithType.caption, color = colors.inkMuted)
