@@ -1,9 +1,10 @@
 package com.saadm.zenith.ui.home
 
+import com.saadm.zenith.ui.transactions.TxnCardRows
+import com.saadm.zenith.ui.components.CardHeader
 import com.saadm.zenith.ui.transactions.rememberTxnSheetState
 import com.saadm.zenith.ui.transactions.TxnSheets
 import com.saadm.zenith.domain.transaction.TxnItem
-import androidx.compose.runtime.key
 import com.saadm.zenith.ui.components.charts.chart
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.PathEffect
@@ -11,7 +12,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.Canvas
 import com.saadm.zenith.ui.common.LocalBottomBarInset
-import com.saadm.zenith.ui.components.DayHeader
 import com.saadm.zenith.ui.components.Lu
 import androidx.compose.ui.res.painterResource
 import com.saadm.zenith.ui.components.TotalAmount
@@ -52,7 +52,6 @@ import com.saadm.zenith.domain.payee.PayeeReminder
 import com.saadm.zenith.domain.payee.SharedBalanceSummary
 import com.saadm.zenith.domain.transaction.TxnItems
 import com.saadm.zenith.domain.transaction.TxnNames
-import com.saadm.zenith.domain.transaction.dayLabel
 import com.saadm.zenith.ui.common.PalettePreview
 import com.saadm.zenith.ui.common.monthName
 import com.saadm.zenith.ui.common.shareText
@@ -62,8 +61,6 @@ import com.saadm.zenith.ui.components.AmountTone
 import com.saadm.zenith.ui.components.Avatar
 import com.saadm.zenith.ui.components.ListRow
 import com.saadm.zenith.ui.components.SecondaryButton
-import com.saadm.zenith.ui.components.SectionHeader
-import com.saadm.zenith.ui.components.TxnItemRow
 import com.saadm.zenith.ui.components.ZenithCard
 import com.saadm.zenith.ui.components.charts.CumulativeLine
 import com.saadm.zenith.ui.theme.ZenithSpacing
@@ -153,21 +150,8 @@ private fun OverviewContent(
         FriendsCard(state.shared, state.nudge, onOpenPayees, onRemind)
 
         ZenithCard(onClick = onOpenTransactions) {
-            SectionHeader("Recent")
-            state.recent.groupBy { it.date }.forEach { (date, entries) ->
-                DayHeader(dayLabel(date, state.today), null)
-                entries.forEach { (item, _) ->
-                    key(item.txn.id) {
-                        TxnItemRow(
-                            item,
-                            onClick = { onOpen(item) },
-                            onDetails = { onDetails(item.txn.id) },
-                            onDelete = { onDelete(item.txn.id) },
-                            surface = colors.surfaceRaised
-                        )
-                    }
-                }
-            }
+            CardHeader("Recent")
+            TxnCardRows(state.recent.map { it.item }, state.today, onOpen, onDetails, onDelete)
         }
     }
 }
@@ -234,8 +218,7 @@ private fun FriendsCard(
 ) {
     val colors = zenithColors()
     ZenithCard(onClick = onOpenPayees) {
-        // No link in the heading: the whole card opens, and a button there would push the title down.
-        SectionHeader("Between friends", Modifier.padding(bottom = ZenithSpacing.space2))
+        CardHeader("Between friends")
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
             Column(Modifier.weight(1f)) {
                 Text("Owed to you · ${people(shared.peopleOwingYou)}", style = ZenithType.caption, color = colors.inkMuted)

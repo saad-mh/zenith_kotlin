@@ -86,7 +86,9 @@ data class InsightsState(
     /** Every entry of the shown month, newest day first. */
     val days: List<TxnDay> = emptyList(),
     /** Over all time, not just the shown month. */
-    val people: List<FrequentPerson> = emptyList()
+    val people: List<FrequentPerson> = emptyList(),
+    /** How many months before the current one [period] is. */
+    val monthsBack: Int = 0
 ) {
     /** Share of income not spent, or null with no income to compare against. */
     val keptPercent: Int?
@@ -134,7 +136,8 @@ class InsightsViewModel @Inject constructor(
                     names = names,
                     history = History(money.size, money.minOfOrNull { it.transactedAt }?.toLocalDate()),
                     days = groupByDay(TxnItems.of(all, names), period, TxnQuery(), null),
-                    people = topPeople(all, names.payees)
+                    people = topPeople(all, names.payees),
+                    monthsBack = back
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

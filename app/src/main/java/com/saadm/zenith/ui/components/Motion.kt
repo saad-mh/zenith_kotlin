@@ -43,6 +43,8 @@ fun <T> Changing(
     value: T,
     modifier: Modifier = Modifier,
     align: Alignment = Alignment.TopStart,
+    /** What makes a value a new one. With the same key it updates in place. */
+    key: (T) -> Any? = { it },
     content: @Composable (T) -> Unit
 ) {
     val travel = with(LocalDensity.current) { 16.dp.roundToPx() }
@@ -60,6 +62,7 @@ fun <T> Changing(
                 SizeTransform(clip = false) { _, _ -> tween(millis) }
         },
         contentAlignment = align,
+        contentKey = key,
         label = "change"
     ) { content(it) }
 }

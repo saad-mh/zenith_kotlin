@@ -8,8 +8,6 @@ import com.saadm.zenith.ui.components.LocalMotionMillis
 import androidx.compose.runtime.snapshots.Snapshot
 import com.saadm.zenith.domain.model.MoneyFormatter
 import com.saadm.zenith.ui.components.TotalAmount
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.hasScrollToNodeAction
 import com.saadm.zenith.ui.insights.InsightsScreen
 import androidx.compose.material3.Text
 import com.saadm.zenith.ui.components.ZenithCard
@@ -213,19 +211,21 @@ class ComposeUiTest {
     )
 
     @Test
-    fun insightsListsTheShownMonthsEntries() {
+    fun insightsShowsFiveEntriesAndOpensTheWholeMonth() {
         val now = System.currentTimeMillis()
         runBlocking {
-            (1L..5L).forEach { graph.transactions.save(entry(it, "Chai $it").copy(transactedAt = now)) }
-            graph.transactions.save(entry(6, "Old rent").copy(transactedAt = now - 70L * 24 * 60 * 60 * 1000))
+            (1L..7L).forEach { graph.transactions.save(entry(it, "Chai $it").copy(transactedAt = now - it)) }
+            graph.transactions.save(entry(8, "Old rent").copy(transactedAt = now - 70L * 24 * 60 * 60 * 1000))
         }
         val vm = graph.insights()
-        compose.setContent { ZenithTheme { InsightsScreen(viewModel = vm) } }
+        var openedBack: Int? = null
+        compose.setContent { ZenithTheme { InsightsScreen(onOpenTransactions = { openedBack = it }, viewModel = vm) } }
         awaitUntil { vm.state.value != null }
         compose.waitForIdle()
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Chai 1"))
-        compose.onNodeWithText("Chai 1").assertIsDisplayed()
-        assertEquals(5, vm.state.value!!.days.sumOf { it.items.size })
+        compose.onNodeWithText("Chai 5").assertExists()
+        compose.onNodeWithText("Chai 6").assertDoesNotExist()
+        click(compose.onNodeWithText("All 7 transactions"))
+        assertEquals(0, openedBack)
     }
 
     @Test

@@ -1,8 +1,15 @@
 package com.saadm.zenith.ui.insights
 
+import com.saadm.zenith.data.entity.TxnType
+import com.saadm.zenith.data.entity.TransactionEntity
+import com.saadm.zenith.domain.transaction.TxnItems
+import com.saadm.zenith.domain.transaction.TxnItem
+import com.saadm.zenith.ui.transactions.TxnDay
+import com.saadm.zenith.ui.transactions.CardFooter
+import com.saadm.zenith.ui.transactions.TxnCardRows
+import com.saadm.zenith.ui.components.CardHeader
 import com.saadm.zenith.ui.components.TotalAmount
 import com.saadm.zenith.ui.components.Changing
-import com.saadm.zenith.ui.components.LocalMotionMillis
 import com.saadm.zenith.ui.components.AvatarSize
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
@@ -10,13 +17,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.clickable
 import com.saadm.zenith.ui.transactions.rememberTxnSheetState
 import com.saadm.zenith.ui.transactions.TxnSheets
-import com.saadm.zenith.ui.components.TxnItemRow
-import com.saadm.zenith.ui.components.DayHeader
 import androidx.compose.runtime.key
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.animation.core.tween
 import com.saadm.zenith.ui.components.Lu
 import com.saadm.zenith.ui.common.LocalBottomBarInset
 import androidx.compose.ui.unit.dp
@@ -86,6 +88,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 private const val OLDEST_SHOWN = 3
+private const val LATEST_SHOWN = 5
 
 @Composable
 fun InsightsScreen(
@@ -93,7 +96,8 @@ fun InsightsScreen(
     onOpenPayees: () -> Unit = {},
     onOpenCategories: () -> Unit = {},
     onAdd: () -> Unit = {},
-    onOpenTransactions: () -> Unit = {},
+    /** Takes how many months back the shown month is. */
+    onOpenTransactions: (Int) -> Unit = {},
     onEdit: (Long) -> Unit = {},
     onRepeat: (Long) -> Unit = {},
     onOpenPayee: (Long) -> Unit = {},
@@ -104,64 +108,26 @@ fun InsightsScreen(
     Column(Modifier.fillMaxSize()) {
         // Outside the scroll, so the title and month switcher stay put.
         Header(state, viewModel::previousMonth, viewModel::nextMonth)
+        val scroll = Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(ZenithSpacing.space4)
+            .padding(bottom = LocalBottomBarInset.current)
         state?.takeIf { !it.history.enough }?.let {
-            NotEnoughHistory(
-                it.history, it.summary.expense, onAdd,
-                Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(ZenithSpacing.space4)
-                    .padding(bottom = LocalBottomBarInset.current)
-            )
+            NotEnoughHistory(it.history, it.summary.expense, onAdd, scroll)
         }
         state?.takeIf { it.history.enough }?.let { loaded ->
-            val motion = LocalMotionMillis.current
-            // Lazy, so a month with hundreds of entries only builds the rows on screen.
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = ZenithSpacing.space4,
-                    top = ZenithSpacing.space4,
-                    end = ZenithSpacing.space4,
-                    bottom = ZenithSpacing.space4 + LocalBottomBarInset.current
-                ),
-                verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)
-            ) {
-                item {
-                    InsightsContent(
-                        state = loaded,
-                        onOpenBudgets = onOpenBudgets,
-                        onOpenPayees = onOpenPayees,
-                        onOpenCategories = onOpenCategories,
-                        onOpenPayee = onOpenPayee
-                    )
-                }
-                item { SectionHeader("Transactions", actionLabel = "Search", onAction = onOpenTransactions) }
-                if (loaded.days.isEmpty()) {
-                    item(key = "empty") {
-                        Text(
-                            "Nothing recorded in this month.",
-                            style = ZenithType.body,
-                            color = zenithColors().inkMuted,
-                            modifier = Modifier.animateItem(fadeInSpec = tween(motion))
-                        )
-                    }
-                }
-                items(loaded.days, key = { it.date.toEpochDay() }) { day ->
-                    Column(Modifier.animateItem(fadeInSpec = tween(motion), fadeOutSpec = tween(motion / 2))) {
-                        DayHeader(dayLabel(day.date, loaded.today), day.total)
-                        day.items.forEach { item ->
-                            key(item.txn.id) {
-                                TxnItemRow(
-                                    item,
-                                    onClick = { sheets.open(item, onEdit) },
-                                    onDetails = { sheets.detailsId = item.txn.id },
-                                    onDelete = { sheets.deleteId = item.txn.id }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            InsightsContent(
+                state = loaded,
+                onOpenBudgets = onOpenBudgets,
+                onOpenPayees = onOpenPayees,
+                onOpenCategories = onOpenCategories,
+                modifier = scroll,
+                onOpenPayee = onOpenPayee,
+                onOpenTransactions = { onOpenTransactions(loaded.monthsBack) },
+                onOpen = { sheets.open(it, onEdit) },
+                onDetails = { sheets.detailsId = it },
+                onDelete = { sheets.deleteId = it }
+            )
         }
     }
     state?.let { loaded ->
@@ -202,7 +168,11 @@ private fun InsightsContent(
     onOpenPayees: () -> Unit,
     onOpenCategories: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenPayee: (Long) -> Unit = {}
+    onOpenPayee: (Long) -> Unit = {},
+    onOpenTransactions: () -> Unit = {},
+    onOpen: (TxnItem) -> Unit = {},
+    onDetails: (Long) -> Unit = {},
+    onDelete: (Long) -> Unit = {}
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
         CashFlow(state)
@@ -211,6 +181,7 @@ private fun InsightsContent(
         BudgetHealthCard(state, onOpenBudgets)
         SharedMoneyCard(state.shared, state.today, onOpenPayees)
         PeopleCard(state.people, onOpenPayees, onOpenPayee)
+        LatestCard(state, onOpenTransactions, onOpen, onDetails, onDelete)
         ZenithCard {
             LinkRow("Budgets", Lu.lucide_ic_target, onOpenBudgets)
             LinkRow("Categories", Lu.lucide_ic_tag, onOpenCategories)
@@ -223,7 +194,7 @@ private fun InsightsContent(
 private fun PeopleCard(people: List<FrequentPerson>, onOpenPayees: () -> Unit, onOpenPayee: (Long) -> Unit) {
     val colors = zenithColors()
     ZenithCard(onClick = onOpenPayees) {
-        SectionHeader("People", actionLabel = "All", onAction = onOpenPayees)
+        CardHeader("People")
         if (people.isEmpty()) {
             Text("No one in your entries yet.", style = ZenithType.body, color = colors.inkMuted)
             return@ZenithCard
@@ -250,6 +221,31 @@ private fun PeopleCard(people: List<FrequentPerson>, onOpenPayees: () -> Unit, o
             }
             // Fewer than three keep the same width each, from the left.
             repeat(3 - people.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** The month's latest few entries. A row works as it does anywhere; the rest of the card opens the whole month. */
+@Composable
+private fun LatestCard(
+    state: InsightsState,
+    onOpenAll: () -> Unit,
+    onOpen: (TxnItem) -> Unit,
+    onDetails: (Long) -> Unit,
+    onDelete: (Long) -> Unit
+) {
+    val all = state.days.flatMap { it.items }
+    ZenithCard(onClick = onOpenAll) {
+        CardHeader("Transactions")
+        Changing(state.period to all, key = { it.first }) { (_, entries) ->
+            Column(Modifier.fillMaxWidth()) {
+                if (entries.isEmpty()) {
+                    Text("Nothing recorded in this month.", style = ZenithType.body, color = zenithColors().inkMuted)
+                } else {
+                    TxnCardRows(entries.take(LATEST_SHOWN), state.today, onOpen, onDetails, onDelete)
+                    CardFooter(if (entries.size == 1) "Open transactions" else "All ${entries.size} transactions")
+                }
+            }
         }
     }
 }
@@ -329,7 +325,7 @@ private fun FlowTile(label: String, amount: Long, icon: Int, tint: Color, modifi
 private fun BudgetHealthCard(state: InsightsState, onOpenBudgets: () -> Unit) {
     val colors = zenithColors()
     ZenithCard(onClick = onOpenBudgets) {
-        SectionHeader("Budget health", actionLabel = "All budgets", onAction = onOpenBudgets)
+        CardHeader("Budget health")
         Changing(state.budgets) { budgets ->
             val worst = worstBudgets(budgets.categories)
             val onTrack = budgets.categories.count { it.status == BudgetStatus.ON_TRACK }
@@ -397,7 +393,7 @@ private fun WhereItWentCard(state: InsightsState) {
 private fun SharedMoneyCard(shared: SharedBalanceSummary, today: LocalDate, onOpenPayees: () -> Unit) {
     val colors = zenithColors()
     ZenithCard(onClick = onOpenPayees) {
-        SectionHeader("Shared money", actionLabel = "Open", onAction = onOpenPayees)
+        CardHeader("Shared money")
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
             Column(Modifier.weight(1f)) {
                 Text("Owed to you", style = ZenithType.caption, color = colors.inkMuted)
@@ -458,6 +454,20 @@ internal fun InsightsPreview() {
         ),
         names = TxnNames(categories = mapOf(1L to "Food")),
         history = History(40, today.minusMonths(6)),
+        days = listOf(
+            TxnDay(
+                today, -42_000,
+                TxnItems.of(
+                    listOf(
+                        TransactionEntity(
+                            id = 1, amount = 42_000, type = TxnType.EXPENSE, transactedAt = 1_792_400_000_000, createdAt = 0,
+                            updatedAt = 0, categoryId = 1, payeeId = null, accountId = null, note = "Third Wave Coffee", receiptUri = null
+                        )
+                    ),
+                    TxnNames(mapOf(1L to "Food"))
+                )
+            )
+        ),
         people = listOf(FrequentPerson(1, "Kabir", 12), FrequentPerson(2, "Dev", 7), FrequentPerson(3, "Meera", 4))
     )
     PalettePreview { InsightsContent(state, {}, {}, {}) }

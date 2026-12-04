@@ -1,5 +1,9 @@
 package com.saadm.zenith.ui.transactions
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.LaunchedEffect
 import com.saadm.zenith.domain.transaction.TxnItem
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -69,9 +73,16 @@ fun TransactionsScreen(
     onAdd: () -> Unit,
     onEdit: (Long) -> Unit,
     onRepeat: (Long) -> Unit,
+    monthsBack: Int = 0,
     viewModel: TxnListViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    // Once: coming back to this screen must keep the month the user moved to.
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!opened) viewModel.showMonth(monthsBack)
+        opened = true
+    }
     val sheets = rememberTxnSheetState()
     val loaded = state
 

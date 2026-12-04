@@ -45,6 +45,7 @@ private val pillTabs = listOf(
 class Pushes(
     val add: () -> Unit,
     val transactions: () -> Unit,
+    val monthTransactions: (Int) -> Unit,
     val payees: () -> Unit,
     val payee: (Long) -> Unit,
     val budgets: () -> Unit,
@@ -122,7 +123,7 @@ fun TabsPage(pushes: Pushes, transitionDurationMillis: Int, transitionStyle: Tra
                         onOpenPayees = pushes.payees,
                         onOpenCategories = pushes.categories,
                         onAdd = pushes.add,
-                        onOpenTransactions = pushes.transactions,
+                        onOpenTransactions = pushes.monthTransactions,
                         onEdit = pushes.edit,
                         onRepeat = pushes.repeat,
                         onOpenPayee = pushes.payee

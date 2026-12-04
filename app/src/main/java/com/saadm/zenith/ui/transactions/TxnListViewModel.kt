@@ -130,6 +130,8 @@ class TxnListViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    fun showMonth(monthsBack: Int) = query.update { it.copy(monthsBack = monthsBack.coerceAtLeast(0)) }
+
     fun previousMonth() = query.update { it.copy(monthsBack = it.monthsBack + 1) }
 
     fun nextMonth() = query.update { it.copy(monthsBack = (it.monthsBack - 1).coerceAtLeast(0)) }

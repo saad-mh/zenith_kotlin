@@ -1,5 +1,15 @@
 package com.saadm.zenith.ui.components
 
+import com.saadm.zenith.ui.theme.ZenithType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -27,4 +37,17 @@ fun ZenithCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, con
             .padding(ZenithSpacing.space4),
         content = content
     )
+}
+
+/**
+ * The heading of a card that opens a page when tapped. The chevron says so without a button, which would
+ * stand taller than the title and push everything down.
+ */
+@Composable
+fun CardHeader(title: String) {
+    val colors = zenithColors()
+    Row(Modifier.fillMaxWidth().padding(bottom = ZenithSpacing.space2), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = ZenithType.subheading, color = colors.ink, modifier = Modifier.weight(1f).semantics { heading() })
+        Icon(painterResource(Lu.lucide_ic_chevron_right), contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(18.dp))
+    }
 }

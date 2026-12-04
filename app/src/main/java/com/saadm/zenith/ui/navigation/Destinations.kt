@@ -9,6 +9,9 @@ const val SETTINGS_PAGE_ARG = "page"
 // Optional on the add route: set to edit that transaction.
 const val TXN_ID_ARG = "txnId"
 
+// Optional on the transactions route: which month to open on, counted back from the current one.
+const val MONTHS_BACK_ARG = "monthsBack"
+
 // With it, the add route copies that transaction into a new one instead.
 const val REPEAT_ARG = "repeat"
 
@@ -23,7 +26,7 @@ sealed class Destination(val route: String) {
     data object Insights : Destination("insights")
     data object Settings : Destination("settings")
     data object Budgets : Destination("budgets")
-    data object Transactions : Destination("transactions")
+    data object Transactions : Destination("transactions?$MONTHS_BACK_ARG={$MONTHS_BACK_ARG}")
     data object Payees : Destination("people")
     data object Categories : Destination("categories")
     data object AddTransaction : Destination("add?$TXN_ID_ARG={$TXN_ID_ARG}&$REPEAT_ARG={$REPEAT_ARG}")
@@ -40,6 +43,8 @@ sealed class Destination(val route: String) {
         fun editRoute(txnId: Long): String = "add?$TXN_ID_ARG=$txnId"
 
         fun repeatRoute(txnId: Long): String = "${editRoute(txnId)}&$REPEAT_ARG=true"
+
+        fun transactionsRoute(monthsBack: Int): String = "transactions?$MONTHS_BACK_ARG=$monthsBack"
 
         fun settingsRoute(page: String): String = "settings_page/$page"
 

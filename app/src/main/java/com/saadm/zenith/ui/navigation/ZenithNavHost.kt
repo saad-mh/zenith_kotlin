@@ -74,7 +74,8 @@ fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
     }
     val pushes = Pushes(
         add = { push(Destination.ADD_ROUTE) },
-        transactions = { push(Destination.Transactions.route) },
+        transactions = { push(Destination.transactionsRoute(0)) },
+        monthTransactions = { back -> push(Destination.transactionsRoute(back)) },
         payees = { push(Destination.Payees.route) },
         payee = { id -> push(Destination.payeeDetailsRoute(id)) },
         budgets = { push(Destination.Budgets.route) },
@@ -109,9 +110,13 @@ fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
             Page { SettingsPageScreen(page, onBack = back) }
         }
         composable(Destination.Budgets.route) { Page { BudgetsScreen(onBack = back) } }
-        composable(Destination.Transactions.route) {
+        composable(
+            route = Destination.Transactions.route,
+            arguments = listOf(navArgument(MONTHS_BACK_ARG) { type = NavType.IntType; defaultValue = 0 })
+        ) { entry ->
             Page {
                 TransactionsScreen(
+                    monthsBack = entry.arguments?.getInt(MONTHS_BACK_ARG) ?: 0,
                     onBack = back,
                     onAdd = pushes.add,
                     onEdit = pushes.edit,
