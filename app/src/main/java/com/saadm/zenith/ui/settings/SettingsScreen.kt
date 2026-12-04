@@ -213,7 +213,7 @@ private fun SettingsContent(
                 onClick = { actions.page(SettingsPage.Appearance) }
             )
             SettingsRow(
-                Lu.lucide_ic_sparkles, Tile.Plum, "Screen animation",
+                Lu.lucide_ic_sparkles, Tile.Plum, "Animation",
                 value = durationLabel(normalizeTransitionDurationMillis(preferences.transitionDurationMillis)),
                 onClick = { actions.page(SettingsPage.Animation) }
             )
