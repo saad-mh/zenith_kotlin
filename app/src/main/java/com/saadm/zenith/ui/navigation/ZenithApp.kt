@@ -48,7 +48,9 @@ class Pushes(
     val payees: () -> Unit,
     val budgets: () -> Unit,
     val categories: () -> Unit,
-    val settingsPage: (SettingsPage) -> Unit
+    val settingsPage: (SettingsPage) -> Unit,
+    val edit: (Long) -> Unit,
+    val repeat: (Long) -> Unit
 )
 
 private fun tabIndex(entry: NavBackStackEntry): Int =
@@ -107,7 +109,9 @@ fun TabsPage(pushes: Pushes, transitionDurationMillis: Int, transitionStyle: Tra
                         onOpenSettings = { select(Destination.Settings.route) },
                         onOpenTransactions = pushes.transactions,
                         onOpenPayees = pushes.payees,
-                        onAdd = pushes.add
+                        onAdd = pushes.add,
+                        onEdit = pushes.edit,
+                        onRepeat = pushes.repeat
                     )
                 }
                 composable(Destination.Insights.route) {

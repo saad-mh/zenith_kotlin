@@ -2,7 +2,6 @@ package com.saadm.zenith.domain.transaction
 
 import com.saadm.zenith.data.entity.TransactionEntity
 import com.saadm.zenith.data.entity.TxnType
-import com.saadm.zenith.domain.model.MoneyFormatter
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -38,6 +37,10 @@ data class TxnItem(
     val categoryIcon: String? = null
 ) {
     val yourShare: Long get() = txn.amount - shares.sumOf { it.amount }
+
+    /** Transfers are two linked rows and splits carry shares, so neither can be edited in place. */
+    val editable: Boolean
+        get() = shares.isEmpty() && txn.type != TxnType.TRANSFER_IN && txn.type != TxnType.TRANSFER_OUT
 }
 
 object TxnItems {
@@ -71,53 +74,48 @@ object TxnItems {
         val people = (shares.mapNotNull { names.payees[it.payeeId] } + listOfNotNull(payee)).distinct()
         val who = payee ?: "Someone"
 
-        var title = note ?: payee ?: category
+        // The note names the row; without one the category does. [detail] adds only what the title,
+        // the sign and the leading picture don't already say.
+        var title = note ?: category
+        val filedUnder = category.takeIf { note != null }
         var tag: TxnTag? = null
-        var detail = listOf(category, account)
+        var detail = listOf(filedUnder)
         var sign = -1
         when (txn.type) {
             TxnType.EXPENSE -> if (shares.isNotEmpty()) {
-                title = note ?: category
                 tag = TxnTag.SHARED
-                val share = txn.amount - shares.sumOf { it.amount }
-                // Who owes what, in words. Past two people the row only counts them.
-                val owed = if (shares.size <= 2) {
-                    shares.map { "${names.payees[it.payeeId] ?: "Someone"} owes ${MoneyFormatter.format(it.amount).text}" }
-                } else {
-                    listOf("${shares.size} people owe ${MoneyFormatter.format(shares.sumOf { it.amount }).text}")
-                }
-                detail = listOf(account, "your share ${MoneyFormatter.format(share).text}") + owed
+                val others = shares.map { names.payees[it.payeeId] ?: "Someone" }
+                detail = listOf(
+                    filedUnder,
+                    if (others.size <= 2) "Split with ${others.joinToString(" and ")}" else "Split ${others.size + 1} ways"
+                )
             }
-            TxnType.INCOME -> {
-                detail = listOf("Income", account)
-                sign = 1
-            }
+            TxnType.INCOME -> sign = 1
             TxnType.DUE_TO -> {
-                title = note ?: who
                 tag = TxnTag.OWES_YOU
-                detail = listOf(who)
+                detail = listOf(filedUnder, "$who owes you")
                 sign = 1
             }
             TxnType.DUE_FROM -> {
-                title = note ?: who
                 tag = TxnTag.YOU_OWE
-                detail = listOf(who)
+                detail = listOf(filedUnder, "You owe $who")
             }
-            TxnType.SETTLEMENT_FROM -> {
-                title = "$who paid you"
+            // Settlements and transfers are filed automatically, so their category would name nothing.
+            TxnType.SETTLEMENT_FROM, TxnType.SETTLEMENT_TO -> {
+                val moved = if (txn.type == TxnType.SETTLEMENT_FROM) "$who paid you" else "You paid $who"
+                title = note ?: moved
                 tag = TxnTag.SETTLED
-                detail = listOf(account, note)
-                sign = 1
-            }
-            TxnType.SETTLEMENT_TO -> {
-                title = "You paid $who"
-                tag = TxnTag.SETTLED
-                detail = listOf(account, note)
+                detail = listOf(if (note == null) "Settled" else moved)
+                if (txn.type == TxnType.SETTLEMENT_FROM) sign = 1
             }
             TxnType.TRANSFER_IN, TxnType.TRANSFER_OUT -> {
+                val into = txn.type == TxnType.TRANSFER_IN
                 title = note ?: "Transfer"
-                detail = listOf("Transfer", account)
-                if (txn.type == TxnType.TRANSFER_IN) sign = 1
+                detail = listOf(
+                    "Transfer".takeIf { note != null },
+                    account?.let { if (into) "Into $it" else "From $it" }
+                )
+                if (into) sign = 1
             }
         }
         return TxnItem(

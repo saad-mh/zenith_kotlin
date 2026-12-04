@@ -17,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.saadm.zenith.data.entity.TxnType
 import com.saadm.zenith.domain.transaction.TxnItem
 import com.saadm.zenith.domain.transaction.TxnNames
 import com.saadm.zenith.domain.transaction.dayLabel
@@ -62,9 +61,7 @@ fun TxnDetailSheet(
                 }
             }
         }
-        // Transfers are two linked rows and splits carry shares, so neither is edited here.
-        val transfer = item.txn.type == TxnType.TRANSFER_IN || item.txn.type == TxnType.TRANSFER_OUT
-        if (!transfer && item.shares.isEmpty()) {
+        if (item.editable) {
             Row(horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
                 SecondaryButton("Edit", onEdit, Modifier.weight(1f))
                 SecondaryButton("Repeat", onRepeat, Modifier.weight(1f))

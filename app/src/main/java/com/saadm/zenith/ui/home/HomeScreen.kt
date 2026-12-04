@@ -1,5 +1,9 @@
 package com.saadm.zenith.ui.home
 
+import com.saadm.zenith.ui.transactions.rememberTxnSheetState
+import com.saadm.zenith.ui.transactions.TxnSheets
+import com.saadm.zenith.domain.transaction.TxnItem
+import androidx.compose.runtime.key
 import com.saadm.zenith.ui.components.charts.chart
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.PathEffect
@@ -74,9 +78,12 @@ fun HomeScreen(
     onOpenTransactions: () -> Unit = {},
     onOpenPayees: () -> Unit = {},
     onAdd: () -> Unit = {},
+    onEdit: (Long) -> Unit = {},
+    onRepeat: (Long) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val sheets = rememberTxnSheetState()
     val context = LocalContext.current
     OverviewContent(
         state = state,
@@ -84,6 +91,9 @@ fun HomeScreen(
         onOpenTransactions = onOpenTransactions,
         onOpenPayees = onOpenPayees,
         onAdd = onAdd,
+        onOpen = { sheets.open(it, onEdit) },
+        onDetails = { sheets.detailsId = it },
+        onDelete = { sheets.deleteId = it },
         onRemind = { line -> PayeeReminder.textFor(line.name, line.net)?.let(context::shareText) },
         modifier = Modifier
             .fillMaxSize()
@@ -91,6 +101,9 @@ fun HomeScreen(
             .padding(ZenithSpacing.space4)
             .padding(bottom = LocalBottomBarInset.current)
     )
+    state?.let { loaded ->
+        TxnSheets(sheets, loaded.recent.map { it.item }, loaded.names, loaded.today, onEdit, onRepeat, viewModel::delete)
+    }
 }
 
 @Composable
@@ -101,7 +114,10 @@ private fun OverviewContent(
     onOpenPayees: () -> Unit,
     onRemind: (PayeeBalanceLine) -> Unit,
     modifier: Modifier = Modifier,
-    onAdd: () -> Unit = {}
+    onAdd: () -> Unit = {},
+    onOpen: (TxnItem) -> Unit = {},
+    onDetails: (Long) -> Unit = {},
+    onDelete: (Long) -> Unit = {}
 ) {
     val colors = zenithColors()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
@@ -139,7 +155,16 @@ private fun OverviewContent(
         SectionHeader("Recent", actionLabel = "See all", onAction = onOpenTransactions)
         state.recent.groupBy { it.date }.forEach { (date, entries) ->
             DayHeader(dayLabel(date, state.today), null)
-            entries.forEach { TxnItemRow(it.item) }
+            entries.forEach { (item, _) ->
+                key(item.txn.id) {
+                    TxnItemRow(
+                        item,
+                        onClick = { onOpen(item) },
+                        onDetails = { onDetails(item.txn.id) },
+                        onDelete = { onDelete(item.txn.id) }
+                    )
+                }
+            }
         }
     }
 }

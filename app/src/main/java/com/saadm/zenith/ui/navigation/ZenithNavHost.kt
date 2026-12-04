@@ -77,7 +77,9 @@ fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
         payees = { push(Destination.Payees.route) },
         budgets = { push(Destination.Budgets.route) },
         categories = { push(Destination.Categories.route) },
-        settingsPage = { page -> push(Destination.settingsRoute(page.name)) }
+        settingsPage = { page -> push(Destination.settingsRoute(page.name)) },
+        edit = { id -> push(Destination.editRoute(id)) },
+        repeat = { id -> push(Destination.repeatRoute(id)) }
     )
 
     NavHost(
@@ -110,8 +112,8 @@ fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
                 TransactionsScreen(
                     onBack = back,
                     onAdd = pushes.add,
-                    onEdit = { id -> push(Destination.editRoute(id)) },
-                    onRepeat = { id -> push(Destination.repeatRoute(id)) }
+                    onEdit = pushes.edit,
+                    onRepeat = pushes.repeat
                 )
             }
         }

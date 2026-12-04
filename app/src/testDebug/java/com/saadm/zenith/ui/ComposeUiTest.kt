@@ -6,6 +6,13 @@ import com.saadm.zenith.ui.add.AddTxnViewModel
 import org.robolectric.shadows.ShadowDialog
 import com.saadm.zenith.domain.model.SplitMode
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
+import com.saadm.zenith.data.entity.TransactionEntity
+import com.saadm.zenith.domain.transaction.TxnItems
+import com.saadm.zenith.domain.transaction.TxnNames
+import com.saadm.zenith.ui.components.TxnItemRow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -176,6 +183,30 @@ class ComposeUiTest {
         compose.waitForIdle()
         compose.onNodeWithContentDescription("You share").assertTextContains("1", substring = true)
         assertEquals(listOf(300L), vm.form.value.shares()!!.values.toList())
+    }
+
+    @Test
+    fun aRowOpensOnTapAndAsksToDeleteOnlyAfterALongSwipeLeft() {
+        var opened = 0
+        var asked = 0
+        val row = TxnItems.of(
+            listOf(
+                TransactionEntity(
+                    id = 1, amount = 400, type = TxnType.EXPENSE, transactedAt = 0, createdAt = 0, updatedAt = 0,
+                    categoryId = 1, payeeId = null, accountId = null, note = "Chai", receiptUri = null
+                )
+            ),
+            TxnNames(mapOf(1L to "Food"))
+        ).single()
+        compose.setContent { ZenithTheme { TxnItemRow(row, onClick = { opened++ }, onDelete = { asked++ }) } }
+        compose.onNodeWithText("Chai").performTouchInput { swipeLeft(startX = right, endX = right - 40.dp.toPx()) }
+        compose.waitForIdle()
+        assertEquals(0, asked)
+        compose.onNodeWithText("Chai").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertEquals(1, asked)
+        click(compose.onNodeWithText("Chai"))
+        assertEquals(1, opened)
     }
 
     @Test
