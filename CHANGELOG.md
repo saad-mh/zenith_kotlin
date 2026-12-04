@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.1
+
+### Adding a transaction
+- The amount comes first; people and splitting follow as their own steps
+- The note, date, account and category are edited in place, with a rotating category picker
+- A calculator slides out of the number pad
+
+### Lists
+- A row is named by its note, or else its category. Tap to edit, swipe left to delete, long press for details
+
+### Overview and Insights
+- Whole cards open their pages, marked by a chevron, and Recent is a card
+- Insights shows the month's latest transactions, with the whole month a tap away, and the three people you
+  record most
+- Figures and charts move together when the month changes
+
+### Settings
+- Haptics, with a switch
+- Animation can be Off, or 100 to 400 ms, with a fade-only screen style. The default is now 200 ms
+
+### Versions
+- The version reads release.build, for example 2.1.7
+
+### Notes
+- Requires Android 12 or newer. Installs over 2.0 and keeps its data.
+- Haptics adds the vibration permission. There is still no internet permission.
+
 ## 2.0
 
 The first release of the native Android app.
