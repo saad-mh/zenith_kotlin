@@ -1,5 +1,10 @@
 package com.saadm.zenith.ui
 
+import com.saadm.zenith.ui.settings.durationLabel
+import com.saadm.zenith.ui.settings.TransitionDurationOptions
+import com.saadm.zenith.ui.settings.normalizeTransitionDurationMillis
+import com.saadm.zenith.ui.settings.NO_ANIMATION_MILLIS
+import com.saadm.zenith.ui.components.LocalMotionMillis
 import androidx.compose.runtime.snapshots.Snapshot
 import com.saadm.zenith.domain.model.MoneyFormatter
 import com.saadm.zenith.ui.components.TotalAmount
@@ -301,12 +306,34 @@ class ComposeUiTest {
             amount = 200L
             Snapshot.sendApplyNotifications()
         }
-        compose.mainClock.advanceTimeBy(100)
+        compose.mainClock.advanceTimeBy(50)
         compose.onNodeWithContentDescription(MoneyFormatter.format(100).spoken).assertExists()
         compose.onNodeWithContentDescription(MoneyFormatter.format(200).spoken).assertExists()
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         compose.onNodeWithContentDescription(MoneyFormatter.format(100).spoken).assertDoesNotExist()
+    }
+
+    @Test
+    fun withAnimationOffAChangedTotalIsSimplyReplaced() {
+        var amount by mutableStateOf(100L)
+        compose.setContent { ZenithTheme { CompositionLocalProvider(LocalMotionMillis provides NO_ANIMATION_MILLIS) { TotalAmount(amount) } } }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            amount = 200L
+            Snapshot.sendApplyNotifications()
+        }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithContentDescription(MoneyFormatter.format(100).spoken).assertDoesNotExist()
+        compose.onNodeWithContentDescription(MoneyFormatter.format(200).spoken).assertExists()
+    }
+
+    @Test
+    fun animationSpeedsDefaultTo200AndOfferOff() {
+        assertEquals(200, normalizeTransitionDurationMillis(250))
+        assertEquals(0, normalizeTransitionDurationMillis(0))
+        assertEquals(listOf("Off", "100 ms", "150 ms", "200 ms", "300 ms", "400 ms"), TransitionDurationOptions.map(::durationLabel))
     }
 
     @Test

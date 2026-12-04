@@ -73,12 +73,13 @@ fun TabsPage(pushes: Pushes, transitionDurationMillis: Int, transitionStyle: Tra
     val current = entry?.destination?.route ?: Destination.Overview.route
     val select: (String) -> Unit = { route -> tabs.navigate(route) { launchSingleTop = true } }
     val spec = tween<androidx.compose.ui.unit.IntOffset>(transitionDurationMillis)
-    val fades = transitionStyle == TransitionStyle.FadeSlide
+    val fades = transitionStyle.fades
+    val slides = transitionStyle.slides
     val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-        slideIntoContainer(towards(), spec) + if (fades) fadeIn(tween(transitionDurationMillis)) else EnterTransition.None
+        (if (slides) slideIntoContainer(towards(), spec) else EnterTransition.None) + if (fades) fadeIn(tween(transitionDurationMillis)) else EnterTransition.None
     }
     val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-        slideOutOfContainer(towards(), spec) + if (fades) fadeOut(tween(transitionDurationMillis)) else ExitTransition.None
+        (if (slides) slideOutOfContainer(towards(), spec) else ExitTransition.None) + if (fades) fadeOut(tween(transitionDurationMillis)) else ExitTransition.None
     }
 
     Scaffold(

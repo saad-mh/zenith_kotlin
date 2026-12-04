@@ -123,7 +123,8 @@ fun AddTransactionFlow(
     val draftHint by viewModel.draftHint.collectAsState()
     var step by rememberSaveable { mutableStateOf(Step.Amount) }
     var panel by rememberSaveable { mutableStateOf(Panel.Pad) }
-    val fades = transitionStyle == TransitionStyle.FadeSlide
+    val fades = transitionStyle.fades
+    val slides = transitionStyle.slides
     val context = LocalContext.current
 
     val haptics = rememberHaptics()
@@ -159,8 +160,10 @@ fun AddTransactionFlow(
                 val towards = if (targetState > initialState) SlideDirection.Left else SlideDirection.Right
                 val spec = tween<IntOffset>(transitionDurationMillis)
                 val fade = tween<Float>(transitionDurationMillis)
-                (slideIntoContainer(towards, spec) + if (fades) fadeIn(fade) else EnterTransition.None) togetherWith
-                    (slideOutOfContainer(towards, spec) + if (fades) fadeOut(fade) else ExitTransition.None)
+                ((if (slides) slideIntoContainer(towards, spec) else EnterTransition.None) +
+                    if (fades) fadeIn(fade) else EnterTransition.None) togetherWith
+                    ((if (slides) slideOutOfContainer(towards, spec) else ExitTransition.None) +
+                        if (fades) fadeOut(fade) else ExitTransition.None)
             },
             label = "step"
         ) { shown ->

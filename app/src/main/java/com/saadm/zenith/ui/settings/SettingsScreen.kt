@@ -214,7 +214,7 @@ private fun SettingsContent(
             )
             SettingsRow(
                 Lu.lucide_ic_sparkles, Tile.Plum, "Screen animation",
-                value = "${normalizeTransitionDurationMillis(preferences.transitionDurationMillis)} ms",
+                value = durationLabel(normalizeTransitionDurationMillis(preferences.transitionDurationMillis)),
                 onClick = { actions.page(SettingsPage.Animation) }
             )
             SettingsRow(

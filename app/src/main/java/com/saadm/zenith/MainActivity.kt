@@ -1,5 +1,10 @@
 package com.saadm.zenith
 
+import com.saadm.zenith.ui.settings.NO_ANIMATION_MILLIS
+import com.saadm.zenith.ui.components.LocalMotionMillis
+import com.saadm.zenith.ui.components.AppMotionScale
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
+import android.provider.Settings
 import com.saadm.zenith.ui.components.LocalHapticsEnabled
 import androidx.compose.runtime.CompositionLocalProvider
 import java.time.Instant
@@ -32,12 +37,18 @@ class MainActivity : ComponentActivity() {
         var ready = false
         holdSplashUntil { ready }
         fadeSplashOut()
-        setContent {
+        // Our own recomposer, so the whole app, sheets included, can be told not to animate.
+        val recomposer = window.decorView.createLifecycleAwareWindowRecomposer(motion, lifecycle)
+        setContent(parent = recomposer) {
             val appPreferencesStore = remember { AppPreferencesStore(applicationContext) }
             val storedPreferences by appPreferencesStore.preferencesFlow.collectAsState(initial = null)
             // Draw nothing until the stored theme is known, so the first frame is never in the wrong theme.
             val appPreferences = storedPreferences ?: return@setContent
-            SideEffect { ready = true }
+            val speed = normalizeTransitionDurationMillis(appPreferences.transitionDurationMillis)
+            SideEffect {
+                motion.off = speed == NO_ANIMATION_MILLIS
+                ready = true
+            }
             ZenithTheme(mode = appPreferences.themeMode, palette = appPreferences.palette) {
                 // Status and navigation bar icons follow the app theme, which can differ from the system's.
                 val dark = zenithColors().isDark
@@ -45,16 +56,25 @@ class MainActivity : ComponentActivity() {
                     val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                     enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
                 }
-                CompositionLocalProvider(LocalHapticsEnabled provides appPreferences.hapticsEnabled) {
+                CompositionLocalProvider(
+                    LocalHapticsEnabled provides appPreferences.hapticsEnabled,
+                    LocalMotionMillis provides speed
+                ) {
                     ZenithApp(
-                        transitionDurationMillis = normalizeTransitionDurationMillis(
-                            appPreferences.transitionDurationMillis
-                        ),
+                        transitionDurationMillis = speed,
                         transitionStyle = appPreferences.transitionStyle
                     )
                 }
             }
         }
+    }
+
+    private val motion = AppMotionScale()
+
+    override fun onResume() {
+        super.onResume()
+        // The phone's own animator scale, which our recomposer would otherwise lose.
+        motion.system = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     }
 
     // Keeps the system splash up instead of showing a blank frame while the theme is read.
@@ -72,6 +92,10 @@ class MainActivity : ComponentActivity() {
     // Lets the rings finish, then grows and fades the splash into the first screen.
     private fun fadeSplashOut() {
         splashScreen.setOnExitAnimationListener { splash ->
+            if (motion.off) {
+                splash.remove()
+                return@setOnExitAnimationListener
+            }
             val started = splash.iconAnimationStart
             val length = splash.iconAnimationDuration
             val remaining = if (started != null && length != null) {

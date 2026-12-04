@@ -64,7 +64,7 @@ import com.saadm.zenith.ui.theme.zenithColors
 /** The screens under Settings. */
 enum class SettingsPage(val title: String) {
     Appearance("Appearance"),
-    Animation("Screen animation"),
+    Animation("Animation"),
     MonthStart("Month starts on"),
     WeekStarts("Week starts on"),
     Split("Default split"),
@@ -120,14 +120,13 @@ fun SettingsPageScreen(page: SettingsPage, onBack: () -> Unit, viewModel: Settin
                     Choices("Colour", ZenithPalette.entries, preferences.palette, { it.name }, viewModel::setPalette)
                 }
                 SettingsPage.Animation -> {
-                    Choices("Style", TransitionStyle.entries, preferences.transitionStyle, { it.label }, viewModel::setTransitionStyle)
-                    Choices(
-                        "Speed",
-                        TransitionDurationOptions,
-                        normalizeTransitionDurationMillis(preferences.transitionDurationMillis),
-                        { "$it ms" },
-                        viewModel::setTransitionDuration
-                    )
+                    val speed = normalizeTransitionDurationMillis(preferences.transitionDurationMillis)
+                    Choices("Speed", TransitionDurationOptions, speed, ::durationLabel, viewModel::setTransitionDuration)
+                    if (speed == NO_ANIMATION_MILLIS) {
+                        Hint("Everything changes at once.")
+                    } else {
+                        Choices("Screen style", TransitionStyle.entries, preferences.transitionStyle, { it.label }, viewModel::setTransitionStyle)
+                    }
                 }
                 SettingsPage.MonthStart -> {
                     DayGrid(preferences.monthStartDay, viewModel::setMonthStartDay)

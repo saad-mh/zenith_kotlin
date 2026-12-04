@@ -2,7 +2,7 @@ package com.saadm.zenith.ui.insights
 
 import com.saadm.zenith.ui.components.TotalAmount
 import com.saadm.zenith.ui.components.Changing
-import com.saadm.zenith.ui.components.CHANGE_MILLIS
+import com.saadm.zenith.ui.components.LocalMotionMillis
 import com.saadm.zenith.ui.components.AvatarSize
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
@@ -114,6 +114,7 @@ fun InsightsScreen(
             )
         }
         state?.takeIf { it.history.enough }?.let { loaded ->
+            val motion = LocalMotionMillis.current
             // Lazy, so a month with hundreds of entries only builds the rows on screen.
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -141,12 +142,12 @@ fun InsightsScreen(
                             "Nothing recorded in this month.",
                             style = ZenithType.body,
                             color = zenithColors().inkMuted,
-                            modifier = Modifier.animateItem(fadeInSpec = tween(CHANGE_MILLIS))
+                            modifier = Modifier.animateItem(fadeInSpec = tween(motion))
                         )
                     }
                 }
                 items(loaded.days, key = { it.date.toEpochDay() }) { day ->
-                    Column(Modifier.animateItem(fadeInSpec = tween(CHANGE_MILLIS), fadeOutSpec = tween(CHANGE_MILLIS / 2))) {
+                    Column(Modifier.animateItem(fadeInSpec = tween(motion), fadeOutSpec = tween(motion / 2))) {
                         DayHeader(dayLabel(day.date, loaded.today), day.total)
                         day.items.forEach { item ->
                             key(item.txn.id) {
