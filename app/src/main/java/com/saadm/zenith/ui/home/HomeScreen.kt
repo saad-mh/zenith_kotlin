@@ -230,7 +230,7 @@ private fun FriendsCard(
     onRemind: (PayeeBalanceLine) -> Unit
 ) {
     val colors = zenithColors()
-    ZenithCard {
+    ZenithCard(onClick = onOpenPayees) {
         SectionHeader("Between friends", actionLabel = "Open", onAction = onOpenPayees)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
             Column(Modifier.weight(1f)) {

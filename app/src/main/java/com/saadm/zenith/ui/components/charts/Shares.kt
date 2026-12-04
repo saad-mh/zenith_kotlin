@@ -1,5 +1,9 @@
 package com.saadm.zenith.ui.components.charts
 
+import com.saadm.zenith.ui.components.Changing
+import com.saadm.zenith.ui.components.grownTo
+import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,25 +46,31 @@ fun ShareBar(slices: List<ShareSlice>, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             visible.forEachIndexed { index, slice ->
+                val width by key(index) { grownTo(slice.amount.toFloat() / total) }
                 Box(
                     Modifier
-                        .weight(slice.amount.toFloat())
+                        // A weight must be above zero, which the first frame of growing is not.
+                        .weight(width.coerceAtLeast(0.001f))
                         .height(28.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(colors.chart(index))
                 )
             }
         }
-        visible.forEachIndexed { index, slice ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)
-            ) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(colors.chart(index)))
-                Text(text = slice.label, style = ZenithType.body, color = colors.ink, modifier = Modifier.weight(1f))
-                Text(text = "${percent(slice.amount, total)}%", style = ZenithType.caption, color = colors.inkMuted)
-                AmountText(amount = slice.amount, style = ZenithType.numeric)
+        Changing(visible to total) { (rows, sum) ->
+            Column(verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space3)) {
+                rows.forEachIndexed { index, slice ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)
+                    ) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(colors.chart(index)))
+                        Text(text = slice.label, style = ZenithType.body, color = colors.ink, modifier = Modifier.weight(1f))
+                        Text(text = "${percent(slice.amount, sum)}%", style = ZenithType.caption, color = colors.inkMuted)
+                        AmountText(amount = slice.amount, style = ZenithType.numeric)
+                    }
+                }
             }
         }
     }

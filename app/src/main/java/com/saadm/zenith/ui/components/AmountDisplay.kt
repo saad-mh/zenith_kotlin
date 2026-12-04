@@ -1,6 +1,6 @@
 package com.saadm.zenith.ui.components
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -51,12 +51,14 @@ fun AmountText(
     )
 }
 
-/** [AmountText] for a headline total: a new figure cross-fades in. */
+/** [AmountText] for a figure that can change in view: the new one rises in as the old one leaves. */
 @Composable
 fun TotalAmount(
     amount: Long,
     signed: Boolean = false,
-    tone: AmountTone = AmountTone.Neutral
+    tone: AmountTone = AmountTone.Neutral,
+    style: TextStyle = ZenithType.display,
+    align: Alignment = Alignment.TopStart
 ) {
-    Crossfade(amount, label = "total") { AmountText(it, signed = signed, tone = tone, style = ZenithType.display) }
+    Changing(amount, align = align) { AmountText(it, signed = signed, tone = tone, style = style) }
 }

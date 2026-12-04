@@ -1,5 +1,8 @@
 package com.saadm.zenith.ui.insights
 
+import com.saadm.zenith.ui.components.TotalAmount
+import com.saadm.zenith.ui.components.Changing
+import com.saadm.zenith.ui.components.CHANGE_MILLIS
 import com.saadm.zenith.ui.components.AvatarSize
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
@@ -13,11 +16,7 @@ import androidx.compose.runtime.key
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.Animatable
 import com.saadm.zenith.ui.components.Lu
 import com.saadm.zenith.ui.common.LocalBottomBarInset
 import androidx.compose.ui.unit.dp
@@ -87,7 +86,6 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 private const val OLDEST_SHOWN = 3
-private const val MONTH_FADE_MILLIS = 280
 
 @Composable
 fun InsightsScreen(
@@ -116,13 +114,9 @@ fun InsightsScreen(
             )
         }
         state?.takeIf { it.history.enough }?.let { loaded ->
-            // A month's figures arrive together, so they fade in together. A new Animatable starts clear, so no
-            // frame shows the new month at full strength first. At animator scale 0 it is instant.
-            val fade = remember(loaded.period) { Animatable(0f) }
-            LaunchedEffect(fade) { fade.animateTo(1f, tween(MONTH_FADE_MILLIS)) }
             // Lazy, so a month with hundreds of entries only builds the rows on screen.
             LazyColumn(
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade.value },
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = ZenithSpacing.space4,
                     top = ZenithSpacing.space4,
@@ -142,10 +136,17 @@ fun InsightsScreen(
                 }
                 item { SectionHeader("Transactions", actionLabel = "Search", onAction = onOpenTransactions) }
                 if (loaded.days.isEmpty()) {
-                    item { Text("Nothing recorded in this month.", style = ZenithType.body, color = zenithColors().inkMuted) }
+                    item(key = "empty") {
+                        Text(
+                            "Nothing recorded in this month.",
+                            style = ZenithType.body,
+                            color = zenithColors().inkMuted,
+                            modifier = Modifier.animateItem(fadeInSpec = tween(CHANGE_MILLIS))
+                        )
+                    }
                 }
                 items(loaded.days, key = { it.date.toEpochDay() }) { day ->
-                    Column {
+                    Column(Modifier.animateItem(fadeInSpec = tween(CHANGE_MILLIS), fadeOutSpec = tween(CHANGE_MILLIS / 2))) {
                         DayHeader(dayLabel(day.date, loaded.today), day.total)
                         day.items.forEach { item ->
                             key(item.txn.id) {
@@ -275,17 +276,17 @@ private fun CashFlow(state: InsightsState) {
     // Net on the left, spend per day on the right; they wrap at large font sizes.
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Column {
-            Text(range.uppercase(), style = ZenithType.caption, color = colors.inkMuted)
-            AmountText(summary.net, signed = true, style = ZenithType.display)
+            Changing(range.uppercase()) { Text(it, style = ZenithType.caption, color = colors.inkMuted) }
+            TotalAmount(summary.net, signed = true)
         }
         Column(horizontalAlignment = Alignment.End) {
             Text("SPENT/DAY", style = ZenithType.caption, color = colors.inkMuted)
-            AmountText(summary.expense / days / 100 * 100, style = ZenithType.display)
+            TotalAmount(summary.expense / days / 100 * 100, align = Alignment.TopEnd)
         }
     }
     state.keptPercent?.let { kept ->
         val words = if (kept >= 0) "Kept $kept% of income" else "Spent ${-kept}% more than income"
-        Text(words, style = ZenithType.caption, color = colors.inkMuted)
+        Changing(words) { Text(it, style = ZenithType.caption, color = colors.inkMuted) }
     }
     FlowRow(
         Modifier.fillMaxWidth(),
@@ -318,7 +319,7 @@ private fun FlowTile(label: String, amount: Long, icon: Int, tint: Color, modifi
         }
         Column {
             Text(label, style = ZenithType.caption, color = colors.inkMuted)
-            AmountText(amount)
+            TotalAmount(amount, style = ZenithType.numeric)
         }
     }
 }
@@ -326,20 +327,23 @@ private fun FlowTile(label: String, amount: Long, icon: Int, tint: Color, modifi
 @Composable
 private fun BudgetHealthCard(state: InsightsState, onOpenBudgets: () -> Unit) {
     val colors = zenithColors()
-    val budgets = state.budgets
-    val worst = worstBudgets(budgets.categories)
-    val onTrack = budgets.categories.count { it.status == BudgetStatus.ON_TRACK }
     ZenithCard(onClick = onOpenBudgets) {
         SectionHeader("Budget health", actionLabel = "All budgets", onAction = onOpenBudgets)
-        if (budgets.categories.isEmpty()) {
-            Text("No budgets for this month.", style = ZenithType.body, color = colors.inkMuted)
-        } else {
-            worst.forEach { line ->
-                BudgetLineRow(state.names.categories[line.categoryId] ?: "Uncategorized", line, budgets.pace)
-            }
-            if (onTrack > 0) {
-                val more = if (worst.isEmpty()) "" else "more "
-                Text("$onTrack ${more}on track", style = ZenithType.body, color = colors.ink)
+        Changing(state.budgets) { budgets ->
+            val worst = worstBudgets(budgets.categories)
+            val onTrack = budgets.categories.count { it.status == BudgetStatus.ON_TRACK }
+            Column(Modifier.fillMaxWidth()) {
+                if (budgets.categories.isEmpty()) {
+                    Text("No budgets for this month.", style = ZenithType.body, color = colors.inkMuted)
+                } else {
+                    worst.forEach { line ->
+                        BudgetLineRow(state.names.categories[line.categoryId] ?: "Uncategorized", line, budgets.pace)
+                    }
+                    if (onTrack > 0) {
+                        val more = if (worst.isEmpty()) "" else "more "
+                        Text("$onTrack ${more}on track", style = ZenithType.body, color = colors.ink)
+                    }
+                }
             }
         }
     }
@@ -356,18 +360,16 @@ private fun TrendCard(state: InsightsState) {
     val difference = figure - trend.fiveMonthAverage
     ZenithCard {
         SectionHeader("Spending trend")
-        Text(
-            if (projection != null) "On pace for ~${MoneyFormatter.format(projection).text} this month"
-            else "${MoneyFormatter.format(spent).text} in ${state.period.startDate.monthName()}",
-            style = ZenithType.bodyStrong,
-            color = colors.ink
-        )
-        Text(
-            "${MoneyFormatter.format(abs(difference)).text} ${if (difference >= 0) "above" else "below"} " +
-                "your 5-month average",
-            style = ZenithType.caption,
-            color = colors.inkMuted
-        )
+        val headline = if (projection != null) "On pace for ~${MoneyFormatter.format(projection).text} this month"
+        else "${MoneyFormatter.format(spent).text} in ${state.period.startDate.monthName()}"
+        val against = "${MoneyFormatter.format(abs(difference)).text} ${if (difference >= 0) "above" else "below"} " +
+            "your 5-month average"
+        Changing(headline to against) { (first, second) ->
+            Column {
+                Text(first, style = ZenithType.bodyStrong, color = colors.ink)
+                Text(second, style = ZenithType.caption, color = colors.inkMuted)
+            }
+        }
         MonthlyBars(
             bars = trend.months.map { MonthBar(it.period.startDate.shortMonthName(), it.expense) },
             average = trend.fiveMonthAverage,

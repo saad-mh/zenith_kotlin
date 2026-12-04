@@ -1,5 +1,8 @@
 package com.saadm.zenith.ui
 
+import androidx.compose.runtime.snapshots.Snapshot
+import com.saadm.zenith.domain.model.MoneyFormatter
+import com.saadm.zenith.ui.components.TotalAmount
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasScrollToNodeAction
 import com.saadm.zenith.ui.insights.InsightsScreen
@@ -286,6 +289,24 @@ class ComposeUiTest {
         compose.setContent { ZenithTheme { ZenithCard(onClick = { opened++ }) { Text("Nothing spent") } } }
         click(compose.onNodeWithText("Nothing spent"))
         assertEquals(1, opened)
+    }
+
+    @Test
+    fun aChangedTotalLeavesAsTheNewOneArrives() {
+        var amount by mutableStateOf(100L)
+        compose.setContent { ZenithTheme { TotalAmount(amount) } }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            amount = 200L
+            Snapshot.sendApplyNotifications()
+        }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNodeWithContentDescription(MoneyFormatter.format(100).spoken).assertExists()
+        compose.onNodeWithContentDescription(MoneyFormatter.format(200).spoken).assertExists()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(MoneyFormatter.format(100).spoken).assertDoesNotExist()
     }
 
     @Test
