@@ -60,7 +60,8 @@ private class SettingsActions(
     val categories: () -> Unit,
     val payees: () -> Unit,
     val budgets: () -> Unit,
-    val fillCategory: (Boolean) -> Unit
+    val fillCategory: (Boolean) -> Unit,
+    val haptics: (Boolean) -> Unit
 )
 
 @Composable
@@ -108,7 +109,8 @@ fun SettingsScreen(
         categories = onOpenCategories,
         payees = onOpenPayees,
         budgets = onOpenBudgets,
-        fillCategory = viewModel::setFillCategory
+        fillCategory = viewModel::setFillCategory,
+        haptics = viewModel::setHaptics
     )
     SettingsContent(
         state = loaded,
@@ -230,6 +232,7 @@ private fun SettingsContent(
                 value = splitModeLabels[preferences.defaultSplitMode],
                 onClick = { actions.page(SettingsPage.Split) }
             )
+            SettingsSwitchRow(Lu.lucide_ic_vibrate, Tile.Plum, "Haptics", preferences.hapticsEnabled, actions.haptics)
             SettingsSwitchRow(
                 Lu.lucide_ic_wand_sparkles, Tile.Gold, "Suggest category",
                 checked = preferences.fillCategoryFromPayee,
@@ -343,6 +346,6 @@ internal fun DeleteAllSheet(onDismiss: () -> Unit, onConfirm: (String) -> Unit) 
 @Preview
 @Composable
 internal fun SettingsPreview() {
-    val actions = SettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    val actions = SettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     PalettePreview { SettingsContent(SettingsState(AppPreferences(), emptyList()), actions, debugTools = {}) }
 }

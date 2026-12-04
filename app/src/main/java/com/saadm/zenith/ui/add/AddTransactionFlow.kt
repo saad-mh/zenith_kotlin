@@ -1,5 +1,6 @@
 package com.saadm.zenith.ui.add
 
+import com.saadm.zenith.ui.components.rememberHaptics
 import com.saadm.zenith.ui.components.categoryIcon
 import com.saadm.zenith.ui.components.Lu
 import androidx.compose.ui.unit.sp
@@ -15,7 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
-import android.view.HapticFeedbackConstants
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.graphics.SolidColor
@@ -53,7 +53,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.AnimatedContent
 import androidx.activity.compose.BackHandler
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.layout.Arrangement
@@ -127,10 +126,10 @@ fun AddTransactionFlow(
     val fades = transitionStyle == TransitionStyle.FadeSlide
     val context = LocalContext.current
 
-    val view = LocalView.current
+    val haptics = rememberHaptics()
     LaunchedEffect(saved) {
         val done = saved ?: return@LaunchedEffect
-        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        haptics.click()
         done.request?.let(context::shareText)
         onDismissRequest()
     }

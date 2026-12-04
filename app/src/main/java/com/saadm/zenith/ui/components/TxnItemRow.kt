@@ -1,6 +1,5 @@
 package com.saadm.zenith.ui.components
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -30,7 +29,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -61,6 +59,7 @@ fun TxnItemRow(
         onDetails?.let { CustomAccessibilityAction("Details") { it(); true } },
         onDelete?.let { CustomAccessibilityAction("Delete") { it(); true } }
     )
+    val haptics = rememberHaptics()
     val row: @Composable (Modifier) -> Unit = { rowModifier ->
         ListRow(
             title = item.title,
@@ -84,7 +83,7 @@ fun TxnItemRow(
             },
             trailingCaption = caption,
             onClick = onClick,
-            onLongClick = onDetails,
+            onLongClick = onDetails?.let { details -> { haptics.click(); details() } },
             titleLines = 1
         )
     }
@@ -109,14 +108,14 @@ private fun SwipeToDelete(onDelete: () -> Unit, modifier: Modifier, content: @Co
     var dragging by remember { mutableStateOf(false) }
     val armed by remember { derivedStateOf { offset <= -mark } }
     val showing by remember { derivedStateOf { offset < 0f } }
-    val view = LocalView.current
+    val haptics = rememberHaptics()
     // The one place the row settles. A new drag restarts it, so it can never be left part way.
     LaunchedEffect(dragging) {
         if (!dragging) animate(offset, 0f) { value, _ -> offset = value }
     }
     val drag = rememberDraggableState { delta ->
         val next = (offset + delta).coerceIn(-mark * 1.5f, 0f)
-        if (!armed && next <= -mark) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (!armed && next <= -mark) haptics.click()
         offset = next
     }
     Box(

@@ -1,5 +1,6 @@
 package com.saadm.zenith.ui.transactions
 
+import com.saadm.zenith.ui.components.rememberHaptics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -38,6 +39,11 @@ fun TxnSheets(
     onRepeat: (Long) -> Unit,
     onDelete: (TxnItem) -> Unit
 ) {
+    val haptics = rememberHaptics()
+    val delete: (TxnItem) -> Unit = {
+        haptics.heavy()
+        onDelete(it)
+    }
     items.firstOrNull { it.txn.id == state.detailsId }?.let { item ->
         TxnDetailSheet(
             item = item,
@@ -52,7 +58,7 @@ fun TxnSheets(
                 onRepeat(item.txn.id)
             },
             onDelete = {
-                onDelete(item)
+                delete(item)
                 state.detailsId = null
             },
             onDismiss = { state.detailsId = null }
@@ -68,7 +74,7 @@ fun TxnSheets(
             destructive = true,
             dismissLabel = "Keep it",
             onConfirm = {
-                onDelete(item)
+                delete(item)
                 state.deleteId = null
             },
             onDismiss = { state.deleteId = null }

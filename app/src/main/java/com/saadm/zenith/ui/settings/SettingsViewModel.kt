@@ -96,6 +96,7 @@ class SettingsViewModel @Inject constructor(
     fun setWeekStart(start: WeekStart) = update { updateWeekStart(start) }
     fun setMonthStartDay(day: Int) = update { updateMonthStartDay(day) }
     fun setFillCategory(enabled: Boolean) = update { updateFillCategoryFromPayee(enabled) }
+    fun setHaptics(enabled: Boolean) = update { updateHapticsEnabled(enabled) }
     fun setSplitMode(mode: SplitMode) = update { updateDefaultSplitMode(mode) }
     fun setDefaultCategory(type: TxnType, id: Long) = update { updateDefaultCategory(type, id) }
     fun setDefaultAccount(id: Long?) = update { updateDefaultAccountId(id) }

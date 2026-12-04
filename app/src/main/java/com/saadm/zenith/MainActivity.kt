@@ -1,5 +1,7 @@
 package com.saadm.zenith
 
+import com.saadm.zenith.ui.components.LocalHapticsEnabled
+import androidx.compose.runtime.CompositionLocalProvider
 import java.time.Instant
 import java.time.Duration
 import androidx.compose.runtime.SideEffect
@@ -43,12 +45,14 @@ class MainActivity : ComponentActivity() {
                     val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                     enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
                 }
-                ZenithApp(
-                    transitionDurationMillis = normalizeTransitionDurationMillis(
-                        appPreferences.transitionDurationMillis
-                    ),
-                    transitionStyle = appPreferences.transitionStyle
-                )
+                CompositionLocalProvider(LocalHapticsEnabled provides appPreferences.hapticsEnabled) {
+                    ZenithApp(
+                        transitionDurationMillis = normalizeTransitionDurationMillis(
+                            appPreferences.transitionDurationMillis
+                        ),
+                        transitionStyle = appPreferences.transitionStyle
+                    )
+                }
             }
         }
     }

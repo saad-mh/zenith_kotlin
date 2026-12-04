@@ -1,5 +1,14 @@
 package com.saadm.zenith.ui
 
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import androidx.compose.ui.platform.LocalContext
+import org.robolectric.Shadows.shadowOf
+import com.saadm.zenith.ui.add.NumPad
+import com.saadm.zenith.ui.components.LocalHapticsEnabled
+import androidx.compose.runtime.CompositionLocalProvider
+import android.os.VibratorManager
+import android.content.Context
 import androidx.activity.ComponentDialog
 import com.saadm.zenith.data.entity.TxnType
 import com.saadm.zenith.ui.add.AddTxnViewModel
@@ -220,6 +229,29 @@ class ComposeUiTest {
         }
         click(compose.onNodeWithText("Chai"))
         assertEquals(1, opened)
+    }
+
+    @Test
+    fun aKeyPressVibratesUnlessHapticsAreSwitchedOff() {
+        lateinit var context: Context
+        var on by mutableStateOf(false)
+        compose.setContent {
+            context = LocalContext.current
+            ZenithTheme {
+                CompositionLocalProvider(LocalHapticsEnabled provides on) {
+                    NumPad(onKey = {}, saveLabel = "Save", canSave = true, onSave = {})
+                }
+            }
+        }
+        // The attributes of the last vibration; isVibrating is already false again once Compose settles.
+        fun vibrationOnAKey(): Any? {
+            click(compose.onNodeWithContentDescription("4"))
+            compose.waitForIdle()
+            return shadowOf(context.getSystemService(VibratorManager::class.java).defaultVibrator).vibrationAttributesFromLastVibration
+        }
+        assertNull(vibrationOnAKey())
+        on = true
+        assertNotNull(vibrationOnAKey())
     }
 
     @Test

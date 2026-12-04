@@ -1,6 +1,6 @@
 package com.saadm.zenith.ui.add
 
-import android.view.HapticFeedbackConstants
+import com.saadm.zenith.ui.components.rememberHaptics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +32,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -75,12 +74,12 @@ fun CategoryWheel(categories: List<CategoryEntity>, chosenId: Long?, onPick: (Lo
     }
     val current by rememberUpdatedState(categories)
     val pick by rememberUpdatedState(onPick)
-    val view = LocalView.current
+    val haptics = rememberHaptics()
     // The first value is where it opened, which is not a choice.
     LaunchedEffect(Unit) {
         snapshotFlow { middle }.drop(1).collect { index ->
             current.getOrNull(index % current.size.coerceAtLeast(1))?.let {
-                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                haptics.tick()
                 pick(it.id)
             }
         }

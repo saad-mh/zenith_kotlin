@@ -1,5 +1,6 @@
 package com.saadm.zenith.ui.add
 
+import com.saadm.zenith.ui.components.rememberHaptics
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -85,6 +86,7 @@ private val keyHeight = 60.dp
 @Composable
 private fun Operators(onPick: (String) -> Unit) {
     val colors = zenithColors()
+    val haptics = rememberHaptics()
     Column(
         Modifier
             .padding(start = ZenithSpacing.space2)
@@ -99,7 +101,10 @@ private fun Operators(onPick: (String) -> Unit) {
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clickable(role = Role.Button) { onPick(key) }
+                    .clickable(role = Role.Button) {
+                        haptics.tick()
+                        onPick(key)
+                    }
                     .semantics { contentDescription = describe(key) },
                 contentAlignment = Alignment.Center
             ) {
@@ -124,13 +129,17 @@ private fun describe(key: String): String = when (key) {
 private fun PadKey(key: String, onClick: () -> Unit, modifier: Modifier, active: Boolean = false) {
     val colors = zenithColors()
     val shape = MaterialTheme.shapes.medium
+    val haptics = rememberHaptics()
     val quiet = active || key == BACKSPACE || key == MORE
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = keyHeight)
             .clip(if (active) CircleShape else shape)
             .background(if (quiet) colors.surfaceSunken else colors.surfaceRaised)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button) {
+                haptics.tick()
+                onClick()
+            }
             .semantics { contentDescription = describe(key) },
         contentAlignment = Alignment.Center
     ) {
