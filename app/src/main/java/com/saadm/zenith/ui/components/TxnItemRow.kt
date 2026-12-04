@@ -1,5 +1,6 @@
 package com.saadm.zenith.ui.components
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -53,7 +54,9 @@ fun TxnItemRow(
     caption: String? = null,
     onClick: (() -> Unit)? = null,
     onDetails: (() -> Unit)? = null,
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    /** What the row sits on, so it can cover the Delete behind it. */
+    surface: Color = zenithColors().surface
 ) {
     val actions = listOfNotNull(
         onDetails?.let { CustomAccessibilityAction("Details") { it(); true } },
@@ -87,7 +90,7 @@ fun TxnItemRow(
             titleLines = 1
         )
     }
-    if (onDelete == null) row(modifier) else SwipeToDelete(onDelete, modifier) { row(it) }
+    if (onDelete == null) row(modifier) else SwipeToDelete(onDelete, surface, modifier) { row(it) }
 }
 
 @Composable
@@ -100,7 +103,7 @@ private fun TransferBadge() {
 
 /** Dragging left uncovers "Delete"; letting go past the mark calls [onDelete]. The row always settles back. */
 @Composable
-private fun SwipeToDelete(onDelete: () -> Unit, modifier: Modifier, content: @Composable (Modifier) -> Unit) {
+private fun SwipeToDelete(onDelete: () -> Unit, surface: Color, modifier: Modifier, content: @Composable (Modifier) -> Unit) {
     val colors = zenithColors()
     val mark = with(LocalDensity.current) { 96.dp.toPx() }
     val gap = with(LocalDensity.current) { ZenithSpacing.space3.toPx() }
@@ -156,7 +159,7 @@ private fun SwipeToDelete(onDelete: () -> Unit, modifier: Modifier, content: @Co
         content(
             Modifier
                 .offset { IntOffset(offset.roundToInt(), 0) }
-                .background(colors.surface)
+                .background(surface)
         )
     }
 }

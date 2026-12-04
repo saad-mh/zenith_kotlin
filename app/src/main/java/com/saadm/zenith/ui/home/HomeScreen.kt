@@ -152,17 +152,20 @@ private fun OverviewContent(
         SpendCard(state.spend)
         FriendsCard(state.shared, state.nudge, onOpenPayees, onRemind)
 
-        SectionHeader("Recent", actionLabel = "See all", onAction = onOpenTransactions)
-        state.recent.groupBy { it.date }.forEach { (date, entries) ->
-            DayHeader(dayLabel(date, state.today), null)
-            entries.forEach { (item, _) ->
-                key(item.txn.id) {
-                    TxnItemRow(
-                        item,
-                        onClick = { onOpen(item) },
-                        onDetails = { onDetails(item.txn.id) },
-                        onDelete = { onDelete(item.txn.id) }
-                    )
+        ZenithCard(onClick = onOpenTransactions) {
+            SectionHeader("Recent")
+            state.recent.groupBy { it.date }.forEach { (date, entries) ->
+                DayHeader(dayLabel(date, state.today), null)
+                entries.forEach { (item, _) ->
+                    key(item.txn.id) {
+                        TxnItemRow(
+                            item,
+                            onClick = { onOpen(item) },
+                            onDetails = { onDetails(item.txn.id) },
+                            onDelete = { onDelete(item.txn.id) },
+                            surface = colors.surfaceRaised
+                        )
+                    }
                 }
             }
         }
@@ -231,7 +234,8 @@ private fun FriendsCard(
 ) {
     val colors = zenithColors()
     ZenithCard(onClick = onOpenPayees) {
-        SectionHeader("Between friends", actionLabel = "Open", onAction = onOpenPayees)
+        // No link in the heading: the whole card opens, and a button there would push the title down.
+        SectionHeader("Between friends", Modifier.padding(bottom = ZenithSpacing.space2))
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
             Column(Modifier.weight(1f)) {
                 Text("Owed to you · ${people(shared.peopleOwingYou)}", style = ZenithType.caption, color = colors.inkMuted)
