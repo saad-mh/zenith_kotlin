@@ -18,9 +18,6 @@ class TxnSheetState {
     var detailsId by mutableStateOf<Long?>(null)
     var deleteId by mutableStateOf<Long?>(null)
 
-    /** The row swiped open to show its Delete button. */
-    val swiped = mutableStateOf<Long?>(null)
-
     /** A tap edits. What can't be edited opens its details instead. */
     fun open(item: TxnItem, onEdit: (Long) -> Unit) {
         if (item.editable) onEdit(item.txn.id) else detailsId = item.txn.id

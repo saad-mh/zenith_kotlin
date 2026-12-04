@@ -1,8 +1,5 @@
 package com.saadm.zenith.ui.transactions
 
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.MutableState
 import com.saadm.zenith.domain.transaction.TxnItem
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -103,7 +100,6 @@ fun TransactionsScreen(
                 onOpen = { item -> sheets.open(item, onEdit) },
                 onDetails = { sheets.detailsId = it },
                 onDelete = { sheets.deleteId = it },
-                swiped = sheets.swiped,
                 onAdd = onAdd,
                 onClearFilters = viewModel::clearFilters
             )
@@ -129,8 +125,7 @@ private fun TxnListContent(
     modifier: Modifier = Modifier,
     onClearFilters: () -> Unit = {},
     onDetails: (Long) -> Unit = {},
-    onDelete: (Long) -> Unit = {},
-    swiped: MutableState<Long?> = remember { mutableStateOf(null) }
+    onDelete: (Long) -> Unit = {}
 ) {
     val colors = zenithColors()
     val start = state.period.startDate
@@ -232,8 +227,7 @@ private fun TxnListContent(
                             item,
                             onClick = { onOpen(item) },
                             onDetails = { onDetails(item.txn.id) },
-                            onDelete = { onDelete(item.txn.id) },
-                            swiped = swiped
+                            onDelete = { onDelete(item.txn.id) }
                         )
                     }
                 }
