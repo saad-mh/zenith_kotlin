@@ -46,6 +46,7 @@ class Pushes(
     val add: () -> Unit,
     val transactions: () -> Unit,
     val payees: () -> Unit,
+    val payee: (Long) -> Unit,
     val budgets: () -> Unit,
     val categories: () -> Unit,
     val settingsPage: (SettingsPage) -> Unit,
@@ -122,7 +123,8 @@ fun TabsPage(pushes: Pushes, transitionDurationMillis: Int, transitionStyle: Tra
                         onAdd = pushes.add,
                         onOpenTransactions = pushes.transactions,
                         onEdit = pushes.edit,
-                        onRepeat = pushes.repeat
+                        onRepeat = pushes.repeat,
+                        onOpenPayee = pushes.payee
                     )
                 }
                 composable(Destination.Settings.route) {

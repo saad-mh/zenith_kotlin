@@ -75,6 +75,7 @@ fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
         add = { push(Destination.ADD_ROUTE) },
         transactions = { push(Destination.Transactions.route) },
         payees = { push(Destination.Payees.route) },
+        payee = { id -> push(Destination.payeeDetailsRoute(id)) },
         budgets = { push(Destination.Budgets.route) },
         categories = { push(Destination.Categories.route) },
         settingsPage = { page -> push(Destination.settingsRoute(page.name)) },

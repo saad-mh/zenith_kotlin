@@ -1,5 +1,6 @@
 package com.saadm.zenith.ui.insights
 
+import com.saadm.zenith.data.entity.TransactionEntity
 import kotlinx.coroutines.launch
 import com.saadm.zenith.ui.transactions.groupByDay
 import com.saadm.zenith.ui.transactions.TxnQuery
@@ -58,6 +59,19 @@ fun worstBudgets(lines: List<BudgetLine>): List<BudgetLine> = lines
     .sortedByDescending { it.spent.toDouble() / it.limit }
     .take(2)
 
+/** Someone and how many entries involve them. */
+data class FrequentPerson(val id: Long, val name: String, val entries: Int)
+
+/** The three people in the most entries, ties going to whoever came up latest. [names] holds who still exists. */
+fun topPeople(all: List<TransactionEntity>, names: Map<Long, String>): List<FrequentPerson> = all
+    .filter { it.payeeId in names }
+    .groupBy { it.payeeId!! }
+    .entries
+    .sortedWith(compareByDescending<Map.Entry<Long, List<TransactionEntity>>> { it.value.size }
+        .thenByDescending { entry -> entry.value.maxOf { it.transactedAt } })
+    .take(3)
+    .map { (id, rows) -> FrequentPerson(id, names.getValue(id), rows.size) }
+
 data class InsightsState(
     val today: LocalDate,
     val period: MonthPeriod,
@@ -70,7 +84,9 @@ data class InsightsState(
     val names: TxnNames,
     val history: History = History(0, null),
     /** Every entry of the shown month, newest day first. */
-    val days: List<TxnDay> = emptyList()
+    val days: List<TxnDay> = emptyList(),
+    /** Over all time, not just the shown month. */
+    val people: List<FrequentPerson> = emptyList()
 ) {
     /** Share of income not spent, or null with no income to compare against. */
     val keptPercent: Int?
@@ -117,7 +133,8 @@ class InsightsViewModel @Inject constructor(
                     shared = shared,
                     names = names,
                     history = History(money.size, money.minOfOrNull { it.transactedAt }?.toLocalDate()),
-                    days = groupByDay(TxnItems.of(all, names), period, TxnQuery(), null)
+                    days = groupByDay(TxnItems.of(all, names), period, TxnQuery(), null),
+                    people = topPeople(all, names.payees)
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

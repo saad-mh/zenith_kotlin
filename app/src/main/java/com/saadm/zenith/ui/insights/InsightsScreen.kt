@@ -1,5 +1,10 @@
 package com.saadm.zenith.ui.insights
 
+import com.saadm.zenith.ui.components.AvatarSize
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.clickable
 import com.saadm.zenith.ui.transactions.rememberTxnSheetState
 import com.saadm.zenith.ui.transactions.TxnSheets
 import com.saadm.zenith.ui.components.TxnItemRow
@@ -93,6 +98,7 @@ fun InsightsScreen(
     onOpenTransactions: () -> Unit = {},
     onEdit: (Long) -> Unit = {},
     onRepeat: (Long) -> Unit = {},
+    onOpenPayee: (Long) -> Unit = {},
     viewModel: InsightsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -130,7 +136,8 @@ fun InsightsScreen(
                         state = loaded,
                         onOpenBudgets = onOpenBudgets,
                         onOpenPayees = onOpenPayees,
-                        onOpenCategories = onOpenCategories
+                        onOpenCategories = onOpenCategories,
+                        onOpenPayee = onOpenPayee
                     )
                 }
                 item { SectionHeader("Transactions", actionLabel = "Search", onAction = onOpenTransactions) }
@@ -192,7 +199,8 @@ private fun InsightsContent(
     onOpenBudgets: () -> Unit,
     onOpenPayees: () -> Unit,
     onOpenCategories: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenPayee: (Long) -> Unit = {}
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
         CashFlow(state)
@@ -200,10 +208,46 @@ private fun InsightsContent(
         WhereItWentCard(state)
         BudgetHealthCard(state, onOpenBudgets)
         SharedMoneyCard(state.shared, state.today, onOpenPayees)
+        PeopleCard(state.people, onOpenPayees, onOpenPayee)
         ZenithCard {
             LinkRow("Budgets", Lu.lucide_ic_target, onOpenBudgets)
-            LinkRow("People", Lu.lucide_ic_users, onOpenPayees)
             LinkRow("Categories", Lu.lucide_ic_tag, onOpenCategories)
+        }
+    }
+}
+
+/** The three people who come up most. A face opens that person; anywhere else opens everyone. */
+@Composable
+private fun PeopleCard(people: List<FrequentPerson>, onOpenPayees: () -> Unit, onOpenPayee: (Long) -> Unit) {
+    val colors = zenithColors()
+    ZenithCard(onClick = onOpenPayees) {
+        SectionHeader("People", actionLabel = "All", onAction = onOpenPayees)
+        if (people.isEmpty()) {
+            Text("No one in your entries yet.", style = ZenithType.body, color = colors.inkMuted)
+            return@ZenithCard
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
+            people.forEach { person ->
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable(role = Role.Button) { onOpenPayee(person.id) }
+                        .padding(vertical = ZenithSpacing.space2),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space1)
+                ) {
+                    Avatar(person.name, Modifier.clearAndSetSemantics {}, AvatarSize.XLarge)
+                    Text(person.name, style = ZenithType.body, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (person.entries == 1) "1 entry" else "${person.entries} entries",
+                        style = ZenithType.caption,
+                        color = colors.inkMuted
+                    )
+                }
+            }
+            // Fewer than three keep the same width each, from the left.
+            repeat(3 - people.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -410,7 +454,8 @@ internal fun InsightsPreview() {
             685_000, 212_000, 473_000, 4, 2, listOf(PayeeBalanceLine(1, "Kabir", 320_000, 0))
         ),
         names = TxnNames(categories = mapOf(1L to "Food")),
-        history = History(40, today.minusMonths(6))
+        history = History(40, today.minusMonths(6)),
+        people = listOf(FrequentPerson(1, "Kabir", 12), FrequentPerson(2, "Dev", 7), FrequentPerson(3, "Meera", 4))
     )
     PalettePreview { InsightsContent(state, {}, {}, {}) }
 }
