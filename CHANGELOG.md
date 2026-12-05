@@ -7,7 +7,7 @@
 
 ### Notes
 - Requires Android 12 or newer. Installs over 2.2 and keeps its data. Install this one by hand; later releases
-  can come through the app.
+  can come through the app. Google Play Protect may ask to scan an update first.
 - This adds the internet permission, used only to look for and download updates. None of your data is sent.
 
 ## 2.2

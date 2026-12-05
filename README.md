@@ -14,7 +14,7 @@ See [CHANGELOG.md](CHANGELOG.md) for what is in each release.
 **Settings > About > Check for updates** looks at the latest GitHub release, and **Check weekly** (off until
 you switch it on) does so by itself. A newer version is downloaded, checked against the release's checksum and
 handed to Android, which refuses anything signed with another key. Android asks once to let Zenith install
-apps. Versions before 2.3 have no updater: install 2.3 by hand.
+apps, and Google Play Protect may ask to scan a new release before it installs. Versions before 2.3 have no updater: install 2.3 by hand.
 
 ## Import from SMS
 
