@@ -18,6 +18,12 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.saadm.zenith.ui.sms.SharedSmsSheet
+import com.saadm.zenith.ui.sms.SharedSmsViewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.Lifecycle
@@ -58,8 +64,21 @@ private fun Page(content: @Composable () -> Unit) {
  * A push slides in from the right while the page under it leaves to the left; Back reverses it.
  */
 @Composable
-fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
+fun ZenithApp(
+    transitionDurationMillis: Int,
+    transitionStyle: TransitionStyle,
+    sharedText: String? = null,
+    onSharedTextTaken: () -> Unit = {},
+    sms: SharedSmsViewModel = hiltViewModel()
+) {
     val navController = rememberNavController()
+    val question by sms.question.collectAsState()
+    LaunchedEffect(sharedText) {
+        if (sharedText != null) {
+            sms.check(sharedText)
+            onSharedTextTaken()
+        }
+    }
     val spec = tween<IntOffset>(transitionDurationMillis)
     val fadeSpec = tween<Float>(transitionDurationMillis)
     val fades = transitionStyle.fades
@@ -82,7 +101,8 @@ fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
         categories = { push(Destination.Categories.route) },
         settingsPage = { page -> push(Destination.settingsRoute(page.name)) },
         edit = { id -> push(Destination.editRoute(id)) },
-        repeat = { id -> push(Destination.repeatRoute(id)) }
+        repeat = { id -> push(Destination.repeatRoute(id)) },
+        pasteSms = sms::check
     )
 
     NavHost(
@@ -151,7 +171,8 @@ fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
             route = Destination.AddTransaction.route,
             arguments = listOf(
                 navArgument(TXN_ID_ARG) { type = NavType.LongType; defaultValue = 0L },
-                navArgument(REPEAT_ARG) { type = NavType.BoolType; defaultValue = false }
+                navArgument(REPEAT_ARG) { type = NavType.BoolType; defaultValue = false },
+                navArgument(SMS_ARG) { type = NavType.BoolType; defaultValue = false }
             )
         ) {
             AddTransactionFlow(
@@ -161,4 +182,5 @@ fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
             )
         }
     }
+    SharedSmsSheet(question, sms) { push(Destination.SMS_ROUTE) }
 }

@@ -13,6 +13,10 @@ fun Context.copyText(text: String) {
     if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
 }
 
+/** The copied text, or nothing. Android only lets the app in front read it. */
+fun Context.clipboardText(): String =
+    getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+
 /** Opens the system share sheet with [text]. Nothing is sent until the user picks an app and sends it. */
 fun Context.shareText(text: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)

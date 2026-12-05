@@ -8,6 +8,11 @@ import androidx.lifecycle.viewModelScope
 import com.saadm.zenith.data.entity.AccountBalance
 import com.saadm.zenith.data.entity.CategoryEntity
 import com.saadm.zenith.data.entity.PayeeEntity
+import com.saadm.zenith.data.entity.SmsStatus
+import com.saadm.zenith.domain.usecase.RememberSms
+import com.saadm.zenith.ui.navigation.SMS_ARG
+import com.saadm.zenith.ui.sms.PendingSms
+import com.saadm.zenith.ui.sms.SmsHandoff
 import com.saadm.zenith.data.entity.TransactionEntity
 import com.saadm.zenith.data.entity.TxnType
 import com.saadm.zenith.data.preferences.SettingsRepository
@@ -76,7 +81,9 @@ class AddTxnViewModel @Inject constructor(
     private val accounts: AccountRepo,
     private val settings: SettingsRepository,
     private val draft: AddDraft,
-    private val preferenceStore: AppPreferencesStore
+    private val preferenceStore: AppPreferencesStore,
+    handoff: SmsHandoff,
+    private val rememberSms: RememberSms
 ) : ViewModel() {
 
     val today: LocalDate = LocalDate.now()
@@ -89,8 +96,11 @@ class AddTxnViewModel @Inject constructor(
     private val editId: Long? = sourceId.takeIf { !isRepeat }
     val isEdit: Boolean get() = editId != null
 
+    /** The bank message this entry is being made from, if there is one. */
+    private val sms: PendingSms? = if (savedState.get<Boolean>(SMS_ARG) == true) handoff.take() else null
+
     /** Only a blank new entry reads and writes the draft. */
-    val keepsDraft: Boolean get() = sourceId == null
+    val keepsDraft: Boolean get() = sourceId == null && sms == null
 
     private val _draftHint = MutableStateFlow(false)
 
@@ -100,7 +110,9 @@ class AddTxnViewModel @Inject constructor(
     /** The row being edited, once loaded. */
     private var original: TransactionEntity? = null
 
-    private val _form = MutableStateFlow(if (sourceId == null) draft.form ?: AddForm(today) else AddForm(today))
+    private val _form = MutableStateFlow(
+        sms?.form ?: if (sourceId == null) draft.form ?: AddForm(today) else AddForm(today)
+    )
     val form: StateFlow<AddForm> = _form.asStateFlow()
 
     private val _saved = MutableStateFlow<Saved?>(null)
@@ -130,6 +142,7 @@ class AddTxnViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             if (sourceId != null) load(sourceId) else applyDefaultAccount()
+            if (sms != null) suggestFor(_form.value.text)
         }
         if (keepsDraft) viewModelScope.launch {
             _draftHint.value = showDraftHint(preferenceStore.preferencesFlow.first().addSheetOpens)
@@ -158,7 +171,7 @@ class AddTxnViewModel @Inject constructor(
 
     private suspend fun applyDefaultAccount() {
         val preferences = settings.settings.first()
-        val untouched = draft.form == null
+        val untouched = !keepsDraft || draft.form == null
         _form.update {
             it.copy(
                 accountId = it.accountId ?: preferences.defaultAccountId,
@@ -174,13 +187,19 @@ class AddTxnViewModel @Inject constructor(
 
     fun setText(text: String) {
         change { it.copy(text = text) }
-        viewModelScope.launch {
-            if (!settings.settings.first().fillCategoryFromPayee) return@launch
-            val now = _form.value
-            if (now.categoryPicked) return@launch
-            val allowed = options.value.categoriesFor(now).map { it.id }.toSet()
-            suggestCategory(now.text, options.value.history, allowed)?.let { id -> change { it.copy(categoryId = id) } }
-        }
+        viewModelScope.launch { suggestFor(text) }
+    }
+
+    private suspend fun suggestFor(text: String) {
+        if (!settings.settings.first().fillCategoryFromPayee) return
+        val now = _form.value
+        if (now.categoryPicked) return
+        val allowed = categories.observeAll().first()
+            .filter { it.txnType == now.categoryType && !it.isDeleted }
+            .map { it.id }
+            .toSet()
+        suggestCategory(text, transactions.observeAllActive().first(), allowed)
+            ?.let { id -> change { it.copy(categoryId = id) } }
     }
 
     /** Creates a person, then lets [onAdded] put them into the form. */
@@ -227,10 +246,11 @@ class AddTxnViewModel @Inject constructor(
                 amount = amount, type = type, transactedAt = at, createdAt = now, updatedAt = now,
                 categoryId = category, payeeId = payeeId, accountId = accountId, note = note, receiptUri = null
             )
-            transactions.saveAll(
+            val ids = transactions.saveAll(
                 listOf(row(total, TxnType.EXPENSE, null, form.accountId)) +
                     shares.map { (payeeId, amount) -> row(amount, TxnType.DUE_TO, payeeId, null) }
             )
+            remember(form, ids.first())
             val request = if (form.sendRequest) {
                 val preferences = settings.settings.first()
                 val names = options.value.payees.associate { it.id to it.name }
@@ -262,7 +282,7 @@ class AddTxnViewModel @Inject constructor(
             }
             val now = System.currentTimeMillis()
             val row = original
-            transactions.save(
+            val id = transactions.save(
                 TransactionEntity(
                     id = row?.id ?: 0,
                     amount = paise,
@@ -278,9 +298,23 @@ class AddTxnViewModel @Inject constructor(
                     currency = row?.currency ?: "INR"
                 )
             )
+            remember(form, id)
             if (keepsDraft) draft.form = null
             _saved.value = Saved()
         }
+    }
+
+    /** An entry made from a message is remembered, with the choices made for it. */
+    private suspend fun remember(form: AddForm, txnId: Long) {
+        val message = sms?.message ?: return
+        rememberSms(message, txnId, SmsStatus.IMPORTED)
+        rememberSms.learn(
+            message,
+            accountId = form.accountId,
+            name = form.text.trim().ifEmpty { null },
+            categoryId = form.categoryId.takeIf { form.categoryPicked },
+            payeeId = form.payeeId.takeIf { form.needsPayee }
+        )
     }
 
     /** The picked category if it still fits the type, else the one the user has set as the default. */

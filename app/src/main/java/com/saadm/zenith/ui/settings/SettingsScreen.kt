@@ -33,6 +33,7 @@ import com.saadm.zenith.domain.model.SplitMode
 import com.saadm.zenith.domain.model.WeekStart
 import com.saadm.zenith.ui.common.LocalBottomBarInset
 import com.saadm.zenith.ui.common.PalettePreview
+import com.saadm.zenith.ui.common.clipboardText
 import com.saadm.zenith.ui.components.ActionSheet
 import com.saadm.zenith.ui.components.Avatar
 import com.saadm.zenith.ui.components.ListRow
@@ -61,7 +62,8 @@ private class SettingsActions(
     val payees: () -> Unit,
     val budgets: () -> Unit,
     val fillCategory: (Boolean) -> Unit,
-    val haptics: (Boolean) -> Unit
+    val haptics: (Boolean) -> Unit,
+    val paste: () -> Unit
 )
 
 @Composable
@@ -70,6 +72,7 @@ fun SettingsScreen(
     onOpenCategories: () -> Unit,
     onOpenPayees: () -> Unit,
     onOpenBudgets: () -> Unit,
+    onPasteMessage: (String) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -98,6 +101,7 @@ fun SettingsScreen(
         }
     }
 
+    val context = LocalContext.current
     val loaded = state ?: return
     val actions = SettingsActions(
         open = { dialog = it },
@@ -110,7 +114,8 @@ fun SettingsScreen(
         payees = onOpenPayees,
         budgets = onOpenBudgets,
         fillCategory = viewModel::setFillCategory,
-        haptics = viewModel::setHaptics
+        haptics = viewModel::setHaptics,
+        paste = { onPasteMessage(context.clipboardText()) }
     )
     SettingsContent(
         state = loaded,
@@ -252,6 +257,7 @@ private fun SettingsContent(
         }
 
         SettingsGroup("Data") {
+            SettingsRow(Lu.lucide_ic_clipboard_paste, Tile.Orange, "Paste a bank message", onClick = actions.paste)
             SettingsRow(Lu.lucide_ic_shield, Tile.Green, "Privacy", onClick = { actions.open(SettingsDialog.Privacy) })
             SettingsRow(Lu.lucide_ic_file_text, Tile.Teal, "Export transactions", value = "CSV", onClick = actions.exportCsv)
             SettingsRow(Lu.lucide_ic_download, Tile.Plum, "Export everything", value = "JSON", onClick = actions.exportJson)
@@ -346,6 +352,6 @@ internal fun DeleteAllSheet(onDismiss: () -> Unit, onConfirm: (String) -> Unit) 
 @Preview
 @Composable
 internal fun SettingsPreview() {
-    val actions = SettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    val actions = SettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     PalettePreview { SettingsContent(SettingsState(AppPreferences(), emptyList()), actions, debugTools = {}) }
 }
