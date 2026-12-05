@@ -164,7 +164,7 @@ private fun PermissionCard(refused: Boolean, onAsk: () -> Unit, onAppInfo: () ->
             Text(
                 "Zenith can read the bank messages on this phone and list the payments in them. It reads only " +
                     "when you press Scan, skips personal numbers, never stores a message's text, and adds " +
-                    "nothing until you press Import. It has no internet permission.",
+                    "nothing until you press Import. Messages are never sent anywhere.",
                 style = ZenithType.body,
                 color = colors.ink
             )
