@@ -70,6 +70,8 @@ enum class SettingsPage(val title: String) {
     Split("Default split"),
     Accounts("Accounts"),
     DefaultCategory("Default category"),
+    Import("Import"),
+    Export("Export"),
     Licences("Licences")
 }
 
@@ -101,7 +103,13 @@ fun reflowLicence(text: String): String = text
     .joinToString("\n\n")
 
 @Composable
-fun SettingsPageScreen(page: SettingsPage, onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsPageScreen(
+    page: SettingsPage,
+    onBack: () -> Unit,
+    onImportSms: () -> Unit = {},
+    onPasteMessage: (String) -> Unit = {},
+    viewModel: SettingsViewModel = hiltViewModel()
+) {
     val state by viewModel.state.collectAsState()
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(page.title, onBack)
@@ -141,6 +149,8 @@ fun SettingsPageScreen(page: SettingsPage, onBack: () -> Unit, viewModel: Settin
                     DefaultCategoryChoices("Spending", TxnType.EXPENSE, preferences.defaultExpenseCategory, loaded, viewModel)
                     DefaultCategoryChoices("Income", TxnType.INCOME, preferences.defaultIncomeCategory, loaded, viewModel)
                 }
+                SettingsPage.Import -> ImportChoices(viewModel, onImportSms, onPasteMessage)
+                SettingsPage.Export -> ExportChoices(viewModel)
                 SettingsPage.Licences -> Licences()
             }
         }

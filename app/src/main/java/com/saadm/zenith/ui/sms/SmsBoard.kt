@@ -14,7 +14,7 @@ import com.saadm.zenith.domain.sms.SmsRow
 import com.saadm.zenith.domain.sms.key
 import com.saadm.zenith.domain.sms.with
 import com.saadm.zenith.domain.transaction.preferredCategory
-import com.saadm.zenith.ui.add.suggestCategory
+import com.saadm.zenith.ui.add.guessCategory
 import com.saadm.zenith.ui.common.toLocalDate
 import java.time.LocalDate
 import java.time.ZoneId
@@ -70,7 +70,7 @@ private fun suggested(
     val name = rule?.name ?: person?.name ?: counterparty.orEmpty()
     val usable = context.categories.filter { it.txnType == type && !it.isDeleted }
     val category = rule?.categoryId?.takeIf { id -> usable.any { it.id == id } }
-        ?: suggestCategory(name, context.ledger, usable.map { it.id }.toSet())
+        ?: guessCategory(name, context.ledger, usable, counterparty)
         ?: preferredCategory(
             if (type == TxnType.INCOME) context.defaultIncome else context.defaultExpense, usable, context.ledger
         )

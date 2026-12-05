@@ -75,6 +75,14 @@ class SharedSmsTest {
     }
 
     @Test
+    fun aKnownMerchantArrivesAlreadyCategorised() {
+        assertEquals(SmsQuestion.Add, ask("Sent Rs.80\nFrom TEST Bank A/C *1111\nTo SWIGGY\nRef 600000000009"))
+        val add = addScreen()
+        // 3 is the seeded Food category.
+        awaitUntil { add.form.value.categoryId == 3L }
+    }
+
+    @Test
     fun aMatchingEntryIsAskedAboutAndCanBeLinked() {
         val now = System.currentTimeMillis()
         val id = runBlocking {

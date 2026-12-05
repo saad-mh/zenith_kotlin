@@ -194,12 +194,15 @@ class AddTxnViewModel @Inject constructor(
         if (!settings.settings.first().fillCategoryFromPayee) return
         val now = _form.value
         if (now.categoryPicked) return
-        val allowed = categories.observeAll().first()
-            .filter { it.txnType == now.categoryType && !it.isDeleted }
-            .map { it.id }
-            .toSet()
-        suggestCategory(text, transactions.observeAllActive().first(), allowed)
-            ?.let { id -> change { it.copy(categoryId = id) } }
+        val usable = categories.observeAll().first().filter { it.txnType == now.categoryType && !it.isDeleted }
+        val history = transactions.observeAllActive().first()
+        // A bank message names a merchant nobody has filed yet, so the built-in rules apply too.
+        val id = if (sms != null) {
+            guessCategory(text, history, usable, sms.message.txn.counterparty)
+        } else {
+            suggestCategory(text, history, usable.map { it.id }.toSet())
+        }
+        id?.let { found -> change { it.copy(categoryId = found) } }
     }
 
     /** Creates a person, then lets [onAdded] put them into the form. */

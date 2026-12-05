@@ -85,6 +85,14 @@ class SmsImportTest {
     }
 
     @Test
+    fun aKnownMerchantIsImportedAlreadyCategorised() {
+        receive(spend(10, "SWIGGY", 9))
+        import(scanned())
+        // 3 is the seeded Food category.
+        assertEquals(3L, ledger().single().categoryId)
+    }
+
+    @Test
     fun anEntryAddedDuringTheReviewIsNotAddedAgain() {
         receive(spend(10, "BAKERY", 1))
         receive(spend(30, "BOOKS", 3), now + 1)

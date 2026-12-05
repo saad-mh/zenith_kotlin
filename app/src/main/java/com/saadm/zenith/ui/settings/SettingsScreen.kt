@@ -2,14 +2,11 @@ package com.saadm.zenith.ui.settings
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.text.style.TextAlign
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,8 +21,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.saadm.zenith.data.preferences.AppPreferences
@@ -33,7 +28,6 @@ import com.saadm.zenith.domain.model.SplitMode
 import com.saadm.zenith.domain.model.WeekStart
 import com.saadm.zenith.ui.common.LocalBottomBarInset
 import com.saadm.zenith.ui.common.PalettePreview
-import com.saadm.zenith.ui.common.clipboardText
 import com.saadm.zenith.ui.components.ActionSheet
 import com.saadm.zenith.ui.components.Avatar
 import com.saadm.zenith.ui.components.ListRow
@@ -44,9 +38,7 @@ import com.saadm.zenith.ui.theme.ZenithSpacing
 import com.saadm.zenith.ui.theme.ZenithType
 import com.saadm.zenith.ui.theme.zenithColors
 
-private enum class SettingsDialog { Profile, BackupPassphrase, RestorePassphrase, DeleteAll, Help, Privacy }
-
-private const val MIN_PASSPHRASE = 8
+private enum class SettingsDialog { Profile, DeleteAll, Help, Privacy }
 
 val splitModeLabels = mapOf(SplitMode.EQUAL to "Equally", SplitMode.BY_ITEMS to "By items", SplitMode.CUSTOM to "Custom")
 val weekStartLabels = mapOf(WeekStart.MONDAY to "Monday", WeekStart.SUNDAY to "Sunday")
@@ -54,17 +46,12 @@ val weekStartLabels = mapOf(WeekStart.MONDAY to "Monday", WeekStart.SUNDAY to "S
 private class SettingsActions(
     val open: (SettingsDialog) -> Unit,
     val page: (SettingsPage) -> Unit,
-    val exportCsv: () -> Unit,
-    val exportJson: () -> Unit,
-    val restore: () -> Unit,
     val clearCache: () -> Unit,
     val categories: () -> Unit,
     val payees: () -> Unit,
     val budgets: () -> Unit,
     val fillCategory: (Boolean) -> Unit,
-    val haptics: (Boolean) -> Unit,
-    val paste: () -> Unit,
-    val importSms: () -> Unit
+    val haptics: (Boolean) -> Unit
 )
 
 @Composable
@@ -73,52 +60,21 @@ fun SettingsScreen(
     onOpenCategories: () -> Unit,
     onOpenPayees: () -> Unit,
     onOpenBudgets: () -> Unit,
-    onPasteMessage: (String) -> Unit = {},
-    onImportSms: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
     val message by viewModel.message.collectAsState()
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
-    // Held in memory only, so a passphrase is never written into saved state.
-    var passphrase by remember { mutableStateOf("") }
-    var restoreFile by remember { mutableStateOf<android.net.Uri?>(null) }
-
-    val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        uri?.let(viewModel::exportCsv)
-    }
-    val jsonPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        uri?.let(viewModel::exportJson)
-    }
-    val backupPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/octet-stream")
-    ) { uri ->
-        if (uri != null && passphrase.length >= MIN_PASSPHRASE) viewModel.backUp(uri, passphrase)
-        passphrase = ""
-    }
-    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            restoreFile = uri
-            dialog = SettingsDialog.RestorePassphrase
-        }
-    }
-
-    val context = LocalContext.current
     val loaded = state ?: return
     val actions = SettingsActions(
         open = { dialog = it },
         page = onOpenPage,
-        exportCsv = { csvPicker.launch("zenith-transactions.csv") },
-        exportJson = { jsonPicker.launch("zenith-export.json") },
-        restore = { restorePicker.launch(arrayOf("*/*")) },
         clearCache = viewModel::clearCache,
         categories = onOpenCategories,
         payees = onOpenPayees,
         budgets = onOpenBudgets,
         fillCategory = viewModel::setFillCategory,
-        haptics = viewModel::setHaptics,
-        paste = { onPasteMessage(context.clipboardText()) },
-        importSms = onImportSms
+        haptics = viewModel::setHaptics
     )
     SettingsContent(
         state = loaded,
@@ -134,29 +90,6 @@ fun SettingsScreen(
     when (dialog) {
         SettingsDialog.Profile -> ProfileSheet(loaded.preferences, close) { name, upi ->
             viewModel.setProfile(name, upi)
-            close()
-        }
-        SettingsDialog.BackupPassphrase -> PassphraseSheet(
-            title = "Back up",
-            body = "The backup is encrypted. Keep the passphrase: it cannot be recovered.",
-            confirm = "Choose file",
-            minLength = MIN_PASSPHRASE,
-            onDismiss = close
-        ) {
-            passphrase = it
-            close()
-            backupPicker.launch("zenith.zbackup")
-        }
-        SettingsDialog.RestorePassphrase -> PassphraseSheet(
-            title = "Replace everything?",
-            body = "All entries, people, accounts, categories and budgets on this device are replaced by " +
-                "the backup. Back up first if you want to keep them.",
-            confirm = "Replace everything",
-            minLength = 1,
-            destructive = true,
-            onDismiss = close
-        ) { typed ->
-            restoreFile?.let { viewModel.restore(it, typed) }
             close()
         }
         SettingsDialog.DeleteAll -> DeleteAllSheet(close) {
@@ -260,13 +193,9 @@ private fun SettingsContent(
         }
 
         SettingsGroup("Data") {
-            SettingsRow(Lu.lucide_ic_message_square_text, Tile.Teal, "Import from SMS", onClick = actions.importSms)
-            SettingsRow(Lu.lucide_ic_clipboard_paste, Tile.Orange, "Paste a bank message", onClick = actions.paste)
+            SettingsRow(Lu.lucide_ic_download, Tile.Teal, "Import", onClick = { actions.page(SettingsPage.Import) })
+            SettingsRow(Lu.lucide_ic_upload, Tile.Plum, "Export", onClick = { actions.page(SettingsPage.Export) })
             SettingsRow(Lu.lucide_ic_shield, Tile.Green, "Privacy", onClick = { actions.open(SettingsDialog.Privacy) })
-            SettingsRow(Lu.lucide_ic_file_text, Tile.Teal, "Export transactions", value = "CSV", onClick = actions.exportCsv)
-            SettingsRow(Lu.lucide_ic_download, Tile.Plum, "Export everything", value = "JSON", onClick = actions.exportJson)
-            SettingsRow(Lu.lucide_ic_upload, Tile.Blue, "Back up to a file", onClick = { actions.open(SettingsDialog.BackupPassphrase) })
-            SettingsRow(Lu.lucide_ic_archive_restore, Tile.Gold, "Restore from a backup", onClick = actions.restore)
             SettingsRow(Lu.lucide_ic_brush, Tile.Indigo, "Clear cache", onClick = actions.clearCache)
             SettingsRow(Lu.lucide_ic_trash_2, Tile.Red, "Delete all data", onClick = { actions.open(SettingsDialog.DeleteAll) })
         }
@@ -304,39 +233,6 @@ private fun ProfileSheet(preferences: AppPreferences, onDismiss: () -> Unit, onS
 }
 
 @Composable
-private fun PassphraseSheet(
-    title: String,
-    body: String,
-    confirm: String,
-    minLength: Int,
-    destructive: Boolean = false,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var passphrase by remember { mutableStateOf("") }
-    ActionSheet(
-        title = title,
-        message = body,
-        confirmLabel = confirm,
-        enabled = passphrase.length >= minLength,
-        destructive = destructive,
-        onConfirm = { onConfirm(passphrase) },
-        onDismiss = onDismiss
-    ) {
-        ZenithTextField(
-            passphrase,
-            { passphrase = it },
-            "Passphrase",
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            visualTransformation = PasswordVisualTransformation()
-        )
-        if (minLength > 1) {
-            Text("At least $minLength characters", style = ZenithType.caption, color = zenithColors().inkMuted)
-        }
-    }
-}
-
-@Composable
 internal fun DeleteAllSheet(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var typed by remember { mutableStateOf("") }
     ActionSheet(
@@ -356,6 +252,6 @@ internal fun DeleteAllSheet(onDismiss: () -> Unit, onConfirm: (String) -> Unit) 
 @Preview
 @Composable
 internal fun SettingsPreview() {
-    val actions = SettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    val actions = SettingsActions({}, {}, {}, {}, {}, {}, {}, {})
     PalettePreview { SettingsContent(SettingsState(AppPreferences(), emptyList()), actions, debugTools = {}) }
 }

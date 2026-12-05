@@ -136,9 +136,7 @@ fun TabsPage(pushes: Pushes, transitionDurationMillis: Int, transitionStyle: Tra
                         onOpenPage = pushes.settingsPage,
                         onOpenCategories = pushes.categories,
                         onOpenPayees = pushes.payees,
-                        onOpenBudgets = pushes.budgets,
-                        onPasteMessage = pushes.pasteSms,
-                        onImportSms = pushes.smsImport
+                        onOpenBudgets = pushes.budgets
                     )
                 }
             }

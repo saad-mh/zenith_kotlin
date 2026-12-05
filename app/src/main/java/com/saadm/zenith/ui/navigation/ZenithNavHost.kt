@@ -129,7 +129,7 @@ fun ZenithApp(
         composable(Destination.SettingsDetail.route) { entry ->
             val name = entry.arguments?.getString(SETTINGS_PAGE_ARG)
             val page = SettingsPage.entries.firstOrNull { it.name == name } ?: SettingsPage.Appearance
-            Page { SettingsPageScreen(page, onBack = back) }
+            Page { SettingsPageScreen(page, back, pushes.smsImport, pushes.pasteSms) }
         }
         composable(Destination.SmsImport.route) { Page { SmsImportScreen(onBack = back) } }
         composable(Destination.Budgets.route) { Page { BudgetsScreen(onBack = back) } }
