@@ -112,8 +112,8 @@ fun SettingsScreen(
         SettingsDialog.Privacy -> ActionSheet(
             title = "Privacy",
             message = "Zenith has no account, no sign-in and no bank link. Your data is stored on this device. It goes " +
-                "online only to look for and download its own updates from GitHub, when you ask or have switched on " +
-                "weekly checks; none of your data is sent. SMS access is optional: messages are read here, only " +
+                "online only to look for its own updates on GitHub, when you ask or have switched on weekly " +
+                "checks; your browser does any download, and none of your data is sent. SMS access is optional: messages are read here, only " +
                 "when you scan. Your data leaves when you export, back up or share it yourself. If Android's " +
                 "backup is turned on for this phone, Android may also include it in your Google account backup " +
                 "or in a transfer to a new phone.",

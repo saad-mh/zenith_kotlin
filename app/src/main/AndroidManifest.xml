@@ -4,10 +4,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Optional: asked for only on the import screen, and read only when the user presses Scan. -->
     <uses-permission android:name="android.permission.READ_SMS" />
-    <!-- Only for the app's own updates from GitHub: looked for when asked, or weekly if switched on. -->
+    <!-- Only to look for a newer release on GitHub: when asked, or weekly if switched on. No permission to
+         install packages: Play Protect calls sideloaded apps that hold one harmful. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!-- Reading messages must not limit installs to phones. -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
@@ -39,9 +38,6 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-        <receiver
-            android:name=".data.update.InstallReceiver"
-            android:exported="false" />
     </application>
 
 </manifest>
