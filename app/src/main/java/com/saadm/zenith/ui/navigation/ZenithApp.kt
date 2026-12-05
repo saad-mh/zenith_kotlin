@@ -52,7 +52,9 @@ class Pushes(
     val categories: () -> Unit,
     val settingsPage: (SettingsPage) -> Unit,
     val edit: (Long) -> Unit,
-    val repeat: (Long) -> Unit
+    val repeat: (Long) -> Unit,
+    val pasteSms: (String) -> Unit,
+    val smsImport: () -> Unit
 )
 
 private fun tabIndex(entry: NavBackStackEntry): Int =

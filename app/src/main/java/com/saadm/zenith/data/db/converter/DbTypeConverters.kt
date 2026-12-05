@@ -3,6 +3,7 @@ package com.saadm.zenith.data.db.converter
 import androidx.room.TypeConverter
 import com.saadm.zenith.data.entity.AccountType
 import com.saadm.zenith.data.entity.BudgetPeriod
+import com.saadm.zenith.data.entity.SmsStatus
 import com.saadm.zenith.data.entity.TxnType
 
 class DbTypeConverters {
@@ -17,6 +18,12 @@ class DbTypeConverters {
 
     @TypeConverter
     fun toAccountType(value: String?): AccountType? = value?.let(AccountType::valueOf)
+
+    @TypeConverter
+    fun fromSmsStatus(value: SmsStatus?): String? = value?.name
+
+    @TypeConverter
+    fun toSmsStatus(value: String?): SmsStatus? = value?.let(SmsStatus::valueOf)
 
     @TypeConverter
     fun fromBudgetPeriod(value: BudgetPeriod?): String? = value?.name

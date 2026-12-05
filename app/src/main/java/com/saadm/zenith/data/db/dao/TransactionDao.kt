@@ -29,6 +29,9 @@ interface TransactionDao {
 	@Query("SELECT * FROM transactions WHERE isDeleted = 0 ORDER BY transactedAt DESC, id DESC")
 	fun observeAllActive(): Flow<List<TransactionEntity>>
 
+	@Query("SELECT * FROM transactions WHERE isDeleted = 0 ORDER BY transactedAt DESC, id DESC")
+	suspend fun allActive(): List<TransactionEntity>
+
 	// Start is inclusive, end is exclusive, so a transaction on a boundary falls in exactly one period.
 	@Query(
 		"""

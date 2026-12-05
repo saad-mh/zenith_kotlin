@@ -13,3 +13,5 @@ local.properties
 keystore.properties
 *.jks
 *.keystore
+# SMS datasets and samples: real messages and large files stay out of the repo
+/docs/sms-import/*.csv

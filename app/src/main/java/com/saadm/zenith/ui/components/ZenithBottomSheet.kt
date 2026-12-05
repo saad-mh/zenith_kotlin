@@ -81,6 +81,9 @@ fun ActionSheet(
     enabled: Boolean = true,
     destructive: Boolean = false,
     dismissLabel: String = "Cancel",
+    /** A second choice, shown above the main one. */
+    otherLabel: String? = null,
+    onOther: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
     val colors = zenithColors()
@@ -92,6 +95,7 @@ fun ActionSheet(
             modifier = Modifier.padding(top = ZenithSpacing.space2),
             verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)
         ) {
+            if (otherLabel != null) SecondaryButton(otherLabel, onOther, Modifier.fillMaxWidth())
             if (confirmLabel != null) {
                 PrimaryButton(confirmLabel, onConfirm, Modifier.fillMaxWidth(), enabled, destructive)
             }

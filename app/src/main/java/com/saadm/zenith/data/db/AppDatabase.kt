@@ -11,12 +11,15 @@ import com.saadm.zenith.data.db.dao.BudgetDao
 import com.saadm.zenith.data.db.dao.CategoryDao
 import com.saadm.zenith.data.db.dao.PayeeBalanceDao
 import com.saadm.zenith.data.db.dao.PayeeDao
+import com.saadm.zenith.data.db.dao.SmsDao
 import com.saadm.zenith.data.db.dao.TransactionDao
 import com.saadm.zenith.data.entity.AccountEntity
 import com.saadm.zenith.data.entity.BudgetEntity
 import com.saadm.zenith.data.entity.CategoryEntity
 import com.saadm.zenith.data.entity.PayeeBalanceView
 import com.saadm.zenith.data.entity.PayeeEntity
+import com.saadm.zenith.data.entity.SmsRecordEntity
+import com.saadm.zenith.data.entity.SmsRuleEntity
 import com.saadm.zenith.data.entity.TransactionEntity
 import com.saadm.zenith.data.entity.TxnType
 
@@ -26,12 +29,14 @@ import com.saadm.zenith.data.entity.TxnType
 		PayeeEntity::class,
 		CategoryEntity::class,
 		AccountEntity::class,
-		BudgetEntity::class
+		BudgetEntity::class,
+		SmsRecordEntity::class,
+		SmsRuleEntity::class
 	],
 	views = [
 		PayeeBalanceView::class
 	],
-	version = 8,
+	version = 9,
 	exportSchema = true
 )
 @TypeConverters(DbTypeConverters::class)
@@ -232,4 +237,5 @@ abstract class AppDatabase : RoomDatabase() {
 	abstract fun categoryDao(): CategoryDao
 	abstract fun accountDao(): AccountDao
 	abstract fun budgetDao(): BudgetDao
+	abstract fun smsDao(): SmsDao
 }

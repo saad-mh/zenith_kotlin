@@ -8,6 +8,7 @@ import com.saadm.zenith.data.db.dao.BudgetDao
 import com.saadm.zenith.data.db.dao.CategoryDao
 import com.saadm.zenith.data.db.dao.PayeeBalanceDao
 import com.saadm.zenith.data.db.dao.PayeeDao
+import com.saadm.zenith.data.db.dao.SmsDao
 import com.saadm.zenith.data.db.dao.TransactionDao
 import dagger.Module
 import dagger.Provides
@@ -49,5 +50,9 @@ object DatabaseModule {
 	@Provides
 	@Singleton
 	fun provideBudgetDao(database: AppDatabase): BudgetDao = database.budgetDao()
+
+	@Provides
+	@Singleton
+	fun provideSmsDao(database: AppDatabase): SmsDao = database.smsDao()
 }
 

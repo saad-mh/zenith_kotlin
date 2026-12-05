@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.2
+
+### Import from SMS (optional)
+- Scan the bank messages on the phone for this month, a custom range or since the last import, review what was
+  found, then import the rows you choose
+- Entries already in the ledger are not added again, and look-alikes are left unticked for you to decide
+- Money moved between your own accounts is offered as a transfer
+- Share a bank message to Zenith, or paste one, to get a filled-in add screen
+- Zenith remembers the account, name and category you chose for a merchant
+- Imported payments start with a category from your history or a built-in list of common merchants
+
+### Settings
+- Imports and exports each have their own screen
+
+### Notes
+- Requires Android 12 or newer. Installs over 2.1 and keeps its data. Exports now include what was remembered
+  from messages, and older exports can still be read.
+- Reading the inbox needs the SMS permission, asked for only if you use it. Message text is never stored.
+  There is still no internet permission.
+
 ## 2.1
 
 ### Adding a transaction

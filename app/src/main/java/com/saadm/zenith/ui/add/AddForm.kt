@@ -1,5 +1,7 @@
 package com.saadm.zenith.ui.add
 
+import com.saadm.zenith.data.entity.CategoryEntity
+import com.saadm.zenith.domain.transaction.ruleCategory
 import com.saadm.zenith.data.entity.TransactionEntity
 import com.saadm.zenith.data.entity.TxnType
 import com.saadm.zenith.domain.model.MoneyFormatter
@@ -116,6 +118,13 @@ fun suggestCategory(text: String, history: List<TransactionEntity>, allowed: Set
         .filter { it.categoryId in allowed && it.note?.startsWith(wanted, ignoreCase = true) == true }
         .maxByOrNull { it.transactedAt }
         ?.categoryId
+}
+
+/** The first guess for a payment read from a message: the user's own history, then the built-in rules. */
+fun guessCategory(name: String, history: List<TransactionEntity>, usable: List<CategoryEntity>, merchant: String? = null): Long? {
+    // "Uncategorized" in the history means nobody chose, so it must not outrank a rule.
+    val real = usable.filter { !it.isDefault }
+    return suggestCategory(name, history, real.map { it.id }.toSet()) ?: ruleCategory(listOfNotNull(name, merchant).joinToString(" "), real)
 }
 
 /**

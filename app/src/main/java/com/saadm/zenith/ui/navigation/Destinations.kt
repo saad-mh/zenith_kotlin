@@ -15,6 +15,9 @@ const val MONTHS_BACK_ARG = "monthsBack"
 // With it, the add route copies that transaction into a new one instead.
 const val REPEAT_ARG = "repeat"
 
+// With it, the add route starts from the bank message that is waiting to be added.
+const val SMS_ARG = "sms"
+
 /**
  * Every navigable screen. Call sites use these objects rather than literal strings.
  * The route strings are the ones already in use, so saved back stacks keep working.
@@ -29,7 +32,8 @@ sealed class Destination(val route: String) {
     data object Transactions : Destination("transactions?$MONTHS_BACK_ARG={$MONTHS_BACK_ARG}")
     data object Payees : Destination("people")
     data object Categories : Destination("categories")
-    data object AddTransaction : Destination("add?$TXN_ID_ARG={$TXN_ID_ARG}&$REPEAT_ARG={$REPEAT_ARG}")
+    data object SmsImport : Destination("sms_import")
+    data object AddTransaction : Destination("add?$TXN_ID_ARG={$TXN_ID_ARG}&$REPEAT_ARG={$REPEAT_ARG}&$SMS_ARG={$SMS_ARG}")
     data object PayeeDetails : Destination("payee_details/{$PAYEE_ID_ARG}")
     data object SettingsDetail : Destination("settings_page/{$SETTINGS_PAGE_ARG}")
 
@@ -39,6 +43,8 @@ sealed class Destination(val route: String) {
         val topLevelTabs: List<Destination> by lazy { listOf(Overview, Insights, Settings) }
 
         const val ADD_ROUTE = "add"
+
+        const val SMS_ROUTE = "add?$SMS_ARG=true"
 
         fun editRoute(txnId: Long): String = "add?$TXN_ID_ARG=$txnId"
 

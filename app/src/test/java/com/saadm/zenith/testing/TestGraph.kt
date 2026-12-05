@@ -16,6 +16,17 @@ import com.saadm.zenith.data.repository.AccountRepoImpl
 import com.saadm.zenith.data.repository.BudgetRepoImpl
 import com.saadm.zenith.data.repository.CategoryRepoImpl
 import com.saadm.zenith.data.repository.PayeeRepoImpl
+import com.saadm.zenith.data.repository.SmsRepoImpl
+import com.saadm.zenith.domain.usecase.CheckSharedSms
+import com.saadm.zenith.domain.usecase.RememberSms
+import com.saadm.zenith.domain.usecase.ImportSms
+import com.saadm.zenith.domain.usecase.ScanSms
+import com.saadm.zenith.domain.usecase.RecordTransfer
+import com.saadm.zenith.domain.sms.RawSms
+import com.saadm.zenith.domain.sms.SmsSource
+import com.saadm.zenith.ui.sms.SmsImportViewModel
+import com.saadm.zenith.ui.sms.SharedSmsViewModel
+import com.saadm.zenith.ui.sms.SmsHandoff
 import com.saadm.zenith.data.repository.TransactionRepoImpl
 import com.saadm.zenith.domain.usecase.CopyBudgetsFromPreviousMonth
 import com.saadm.zenith.domain.usecase.HideBudget
@@ -62,8 +73,28 @@ class TestGraph {
     private val budgets = BudgetRepoImpl(db.budgetDao())
     private val names = ObserveTxnNames(categories, payees, accounts)
 
-    fun add(state: SavedStateHandle = SavedStateHandle()) =
-        AddTxnViewModel(state, transactions, categories, payees, accounts, settings, AddDraft(), preferences)
+    val sms = SmsRepoImpl(db)
+    private val handoff = SmsHandoff()
+
+    fun add(state: SavedStateHandle = SavedStateHandle()) = AddTxnViewModel(
+        state, transactions, categories, payees, accounts, settings, AddDraft(), preferences, handoff, RememberSms(sms)
+    )
+
+    /** The inbox the import reads from. */
+    val inbox = mutableListOf<RawSms>()
+
+    fun smsImport() = RememberSms(sms).let { remember ->
+        SmsImportViewModel(
+            ScanSms(object : SmsSource {
+                override suspend fun read(from: Long, until: Long) = inbox.filter { it.receivedAt >= from && it.receivedAt < until }
+            }),
+            ImportSms(transactions, categories, sms, RecordTransfer(transactions, categories), remember),
+            remember, sms, transactions, payees, categories, accounts, preferences
+        )
+    }
+
+    fun sharedSms() =
+        SharedSmsViewModel(CheckSharedSms(transactions, payees, sms), RememberSms(sms), sms, payees, handoff)
 
     fun txnList() = TxnListViewModel(transactions, settings, names, SearchTransactions(transactions))
 

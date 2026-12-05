@@ -25,5 +25,6 @@ interface DataTransfer {
 
 object ExportFormat {
     const val NAME = "zenith"
-    const val VERSION = 1
+    /** 2 added what SMS import remembers. Version 1 files are still read. */
+    const val VERSION = 2
 }

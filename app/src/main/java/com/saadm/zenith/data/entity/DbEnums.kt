@@ -25,6 +25,13 @@ enum class AccountType {
     BANK_TRANSFER
 }
 
+/** What the user did with a bank message. */
+enum class SmsStatus {
+    IMPORTED,
+    LINKED,
+    IGNORED
+}
+
 enum class BudgetPeriod {
     MONTHLY,
     WEEKLY,

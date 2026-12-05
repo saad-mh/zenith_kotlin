@@ -11,6 +11,9 @@ import com.saadm.zenith.data.entity.BudgetPeriod
 import com.saadm.zenith.data.entity.AccountType
 import com.saadm.zenith.data.entity.CategoryEntity
 import com.saadm.zenith.data.entity.PayeeEntity
+import com.saadm.zenith.data.entity.SmsRecordEntity
+import com.saadm.zenith.data.entity.SmsRuleEntity
+import com.saadm.zenith.data.entity.SmsStatus
 import com.saadm.zenith.data.entity.TransactionEntity
 import com.saadm.zenith.data.entity.TxnType
 import com.saadm.zenith.domain.export.DataTransfer
@@ -125,6 +128,34 @@ class DataTransferImpl @Inject constructor(
             }
             w.endArray()
 
+            w.name("smsRecords").beginArray()
+            db.smsDao().records().forEach { r ->
+                w.beginObject()
+                w.name("id").value(r.id)
+                w.name("textHash").value(r.textHash)
+                w.nullableLong("receivedAt", r.receivedAt)
+                w.nullableString("sender", r.sender)
+                w.nullableString("refNo", r.refNo)
+                w.nullableLong("amount", r.amount)
+                w.nullableBool("isDebit", r.isDebit)
+                w.nullableLong("txnId", r.txnId)
+                w.name("status").value(r.status.name)
+                w.endObject()
+            }
+            w.endArray()
+
+            w.name("smsRules").beginArray()
+            db.smsDao().rules().forEach { r ->
+                w.beginObject()
+                w.name("key").value(r.key)
+                w.nullableString("name", r.name)
+                w.nullableLong("payeeId", r.payeeId)
+                w.nullableLong("categoryId", r.categoryId)
+                w.nullableLong("accountId", r.accountId)
+                w.endObject()
+            }
+            w.endArray()
+
             w.name("transactions").beginArray()
             forEachTransactionPage { page ->
                 page.forEach { txn ->
@@ -222,6 +253,32 @@ class DataTransferImpl @Inject constructor(
                                 )
                             )
                         }
+                        "smsRecords" -> readArray(reader) { fields ->
+                            db.smsDao().upsertRecord(
+                                SmsRecordEntity(
+                                    id = fields.long("id"),
+                                    textHash = fields.string("textHash"),
+                                    receivedAt = fields.longOrNull("receivedAt"),
+                                    sender = fields.stringOrNull("sender"),
+                                    refNo = fields.stringOrNull("refNo"),
+                                    amount = fields.longOrNull("amount"),
+                                    isDebit = fields.boolOrNull("isDebit"),
+                                    txnId = fields.longOrNull("txnId"),
+                                    status = SmsStatus.valueOf(fields.string("status"))
+                                )
+                            )
+                        }
+                        "smsRules" -> readArray(reader) { fields ->
+                            db.smsDao().upsertRule(
+                                SmsRuleEntity(
+                                    key = fields.string("key"),
+                                    name = fields.stringOrNull("name"),
+                                    payeeId = fields.longOrNull("payeeId"),
+                                    categoryId = fields.longOrNull("categoryId"),
+                                    accountId = fields.longOrNull("accountId")
+                                )
+                            )
+                        }
                         "transactions" -> {
                             val batch = mutableListOf<TransactionEntity>()
                             readArray(reader) { fields ->
@@ -304,6 +361,7 @@ class DataTransferImpl @Inject constructor(
         fun string(name: String): String = (values[name] as? String) ?: error("Missing text '$name'")
         fun stringOrNull(name: String): String? = values[name] as? String
         fun bool(name: String): Boolean = (values[name] as? Boolean) ?: error("Missing flag '$name'")
+        fun boolOrNull(name: String): Boolean? = values[name] as? Boolean
     }
 
     private companion object {
@@ -324,6 +382,11 @@ class DataTransferImpl @Inject constructor(
         }
 
         fun JsonWriter.nullableString(name: String, value: String?) {
+            name(name)
+            if (value == null) nullValue() else value(value)
+        }
+
+        fun JsonWriter.nullableBool(name: String, value: Boolean?) {
             name(name)
             if (value == null) nullValue() else value(value)
         }

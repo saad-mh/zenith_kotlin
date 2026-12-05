@@ -16,7 +16,10 @@ import com.saadm.zenith.ui.theme.zenithColors
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.SystemBarStyle
 import android.graphics.Color
+import android.content.Intent
 import android.os.Bundle
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -31,8 +34,17 @@ import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    /** Text another app shared with this window, until the app takes it. */
+    private var sharedText by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Only on a first launch: a rebuilt window, or one reopened from recents, has had its text.
+        if (savedInstanceState == null && intent.action == Intent.ACTION_SEND &&
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        ) {
+            sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        }
         enableEdgeToEdge()
         var ready = false
         holdSplashUntil { ready }
@@ -62,7 +74,9 @@ class MainActivity : ComponentActivity() {
                 ) {
                     ZenithApp(
                         transitionDurationMillis = speed,
-                        transitionStyle = appPreferences.transitionStyle
+                        transitionStyle = appPreferences.transitionStyle,
+                        sharedText = sharedText,
+                        onSharedTextTaken = { sharedText = null }
                     )
                 }
             }
