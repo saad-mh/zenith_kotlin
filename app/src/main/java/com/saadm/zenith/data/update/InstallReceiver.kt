@@ -41,6 +41,8 @@ class InstallReceiver : BroadcastReceiver() {
 }
 
 internal fun explain(status: Int, detail: String): String = when {
+    // Android reports this as an invalid file.
+    "VERSION_DOWNGRADE" in detail -> "This update is older than the installed app."
     "VERIFICATION" in detail -> "Play Protect or Android's verifier stopped the update."
     status == PackageInstaller.STATUS_FAILURE_ABORTED -> "The update was cancelled."
     status == PackageInstaller.STATUS_FAILURE_STORAGE -> "There is not enough space for the update."

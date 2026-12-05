@@ -88,6 +88,7 @@ class UpdateTest {
     fun androidsAnswerIsPutPlainly() {
         assertEquals("The update was cancelled.", explain(PackageInstaller.STATUS_FAILURE_ABORTED, "INSTALL_FAILED_ABORTED: User rejected"))
         assertTrue(explain(PackageInstaller.STATUS_FAILURE_ABORTED, "INSTALL_FAILED_VERIFICATION_FAILURE").startsWith("Play Protect"))
+        assertTrue(explain(PackageInstaller.STATUS_FAILURE_INVALID, "INSTALL_FAILED_VERSION_DOWNGRADE: older").contains("older"))
     }
 
     @Test
