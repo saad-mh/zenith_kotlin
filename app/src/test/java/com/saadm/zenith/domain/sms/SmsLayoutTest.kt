@@ -147,4 +147,29 @@ class SmsLayoutTest {
         dropped(SmsDrop.WALLET, "Rs.15.00 debited from your RWallet Account on Nov 29 2026  5:39PM . Available Balance Rs.30.00. Railway")
         dropped(SmsDrop.WALLET, "Rs.60.00 credited to your RWallet Account on Nov 23 2026  2:00PM .Now the Available Balance is Rs.65.00. Railway")
     }
+
+    @Test
+    fun otherBanksWording() {
+        check("A/c X7777 DEBIT:Rs.1100.00 UPI/TEST/600000000009/Shop Ltd/Ro Bal:Rs.2.00", 110000, true, "7777", refNo = null)
+        check("Dear Customer, transaction number 600000000010 for Rs.148.80 by TEST Debit Card X4444 done at 10000000 on 06Jan26 at 15:59:36.", 14880, true, "4444", date = "2026-01-06")
+        check("Dear Customer, transaction of INR 139.00 done on TEST Bank Account XX048 on 06-May-26.", 13900, true, "048", date = "2026-05-06")
+        check("Rs. 8000.000 credited to your A/c 3XXXXX8888 on 12/07/2026 through NEFT", 800000, false, "8888", date = "2026-07-12")
+        check("Rs.167 transferred from A/c ...2222 to:CHARGES. Total Bal:Rs.1000.00CR.", 16700, true, "2222", "CHARGES")
+        check("Your A/C XXXXX997777 has credit for CHQ of Rs 1,104.00 on 30/04/26. Avl Bal Rs 3,000.00.-TEST", 110400, false, "7777", date = "2026-04-30")
+        check("NEFT Inward to A/c No:XX3333,INR:1,454.46,Rem:SOMECO,Avl Bal INR 2,000.00 -TEST", 145446, false, "3333")
+        check("Ac XXXXXXXX00005555 Credited with Rs.74.68,01-02-2026 thru NEFT. Aval Bal 100.00 CR", 7468, false, "5555", date = "2026-02-01")
+        check("Paid Rs.90.00 via a/c 91XX6666 to Add Money to Wallet on 26-04-2026.", 9000, true, "6666", "Add Money", date = "2026-04-26")
+        check("Rs.900.00 Debited to SB-xxx4444 AcBal:300.00 CLRBal: 300.00 [0000000000 ] TOWN on 25-01-2026 15:25:25.TEST.", 90000, true, "4444", date = "2026-01-25")
+        check("Savings No XXXXXXXX83 debited with INR 100.00 towards ATM WDL on 29-01-2026", 10000, true, null, date = "2026-01-29")
+        check("Dear UPI User, ur A/cX1212 credited by Rs34 on 05Jan26", 3400, false, "1212", date = "2026-01-05")
+    }
+
+    @Test
+    fun appsAndShopsAreNotTheBank() {
+        dropped(SmsDrop.WALLET, "Paid Rs.115 to A PERSON from Paytm Balance. Updated Balance: Paytm Wallet- Rs 200.")
+        dropped(SmsDrop.WALLET, "Rs.900 credited to your account 9000000000. Time to shop on ShopApp!")
+        dropped(SmsDrop.NOT_A_TRANSACTION, "You have deposited Rs 136.0 to FoodApp using TEST UPI at 04/26/2026 17:47.")
+        dropped(SmsDrop.NOT_A_TRANSACTION, "Congrats, you have successfully withdrawn your GameApp winnings of Rs.101. Transaction ID: AB2026012800000000.")
+        dropped(SmsDrop.NOT_A_TRANSACTION, "Dear 100000000000, your passbook balance against ABCDE100000000 is Rs. 9,000/-. Contribution of Rs. 1,000/- has been received.")
+    }
 }

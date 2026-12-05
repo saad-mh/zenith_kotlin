@@ -47,10 +47,15 @@ object SmsParser {
 
         val account = ACCOUNT.find(done)?.groupValues?.get(1)
         val refNo = REFERENCE.find(done)?.groupValues?.get(1)
-        // A prepaid wallet is not one of the user's bank accounts or cards.
-        if (account == null && WALLET.containsMatchIn(body)) return drop(SmsDrop.WALLET)
+        // A prepaid wallet, or a shop's account under a phone number, is not a bank account or card.
+        if (PHONE_ACCOUNT.containsMatchIn(body) || (account == null && WALLET.containsMatchIn(body))) {
+            return drop(SmsDrop.WALLET)
+        }
+        if (PASSBOOK.containsMatchIn(body)) return drop(SmsDrop.NOT_A_TRANSACTION)
         if (account == null && refNo == null && OFFER.containsMatchIn(body)) return drop(SmsDrop.OFFER)
         if (verb == null && NOT_YET.containsMatchIn(body)) return drop(SmsDrop.NOT_YET)
+        // Merchants and apps report payments too. A bank's message names an account, card, bank or reference.
+        if (account == null && refNo == null && !FROM_A_BANK.containsMatchIn(body)) return drop(SmsDrop.NOT_A_TRANSACTION)
 
         val amount = amount(done)
         // With no verb, only an amount tied to an account is worth showing to the user.
@@ -81,7 +86,7 @@ object SmsParser {
     private fun amount(text: String): Long? =
         (RUPEES.findAll(text).filterNot { BALANCE_BEFORE.containsMatchIn(text.take(it.range.first)) } +
             BARE_AMOUNT.findAll(text))
-            .firstNotNullOfOrNull { MoneyFormatter.parse(it.groupValues[1]) }
+            .firstNotNullOfOrNull { MoneyFormatter.parse(it.groupValues[1].replace(EXTRA_ZEROS, "$1")) }
 
     private fun counterparty(text: String, isDebit: Boolean?): String? {
         UPI_ID.find(text)?.let { return it.value }
@@ -118,10 +123,13 @@ object SmsParser {
 
     // The earliest verb wins: "A/c debited; RAVI credited" is a debit.
     private val DIRECTION = regex(
-        """\b(?:(?<credit>credited|received|deposited|refund(?:ed)?|reversed|reversal|credit of|(?:sent|paid) you)""" +
-            """|(?<debit>debited|spent|withdrawn|deducted|charged|sent|paid|purchase|debit of))\b""",
+        """\b(?:(?<credit>credited|received|deposited|refund(?:ed)?|reversed|reversal|credit of|(?:sent|paid) you""" +
+            """|has (?:a )?credit(?= (?:for|of))|(?:neft|imps|rtgs) inward|credit(?=\s*:))""" +
+            """|(?<debit>debited|spent|withdrawn|deducted|charged|sent|paid|purchase|debit of""" +
+            """|debit(?=\s*:)|transferred from(?= (?:a/c|acct|account))""" +
+            """|(?:transaction|txn) (?:number |of )[^!?]{0,80}?\bdone(?= (?:at|on))))\b""",
     )
-    private val REFUND = regex("""\b(?:refund(?:ed)?|reversed|reversal|credited back)\b""")
+    private val REFUND = regex("""\b(?:refund(?:ed)?|reversed|reversal|credited back)\b|/rev\b""")
 
     private val OTP = regex("""\b(?:otp|one[- ]time (?:password|pin)|verification code)\b""")
     private val OTP_CODE = regex(
@@ -144,11 +152,13 @@ object SmsParser {
             """(?:\s+(?:in|of|for|on)\s+(?:your\s+)?(?:a/c|acct?|account|card)\s*(?:no\.?\s*)?[x*]*\d+)?""" +
             """(?:\s+maintained)?(?:\s+as (?:on|of) [a-z0-9/\-]+)?[a-z :=\-]{0,25}$""",
     )
+    private val EXTRA_ZEROS = Regex("(\\.\\d\\d)0+$")
     private val FOREIGN = regex("""\b(?:USD|EUR|GBP|AED|SGD|AUD|CAD|JPY) ?\d""")
 
     private val ACCOUNT = regex(
-        """(?<![a-z])(?:a/c|acct?|account|card)(?![a-z])\.?(?:\s*(?:no\.?|number|ending(?: in| with)?))?""" +
-            """\s*[:\-]?\s*[x*.\-]*\s*\d*?(\d{3,4})(?!\d)""",
+        // "A/cX1234" runs into its mask, "91XX1234" starts with digits, and some banks write plain "Ac XXXX1234".
+        """(?<![a-z])(?:a/c|acct?|account|card|ac(?=\s+[x*]{2})|sb(?=-x))(?![a-wyz])\.?(?:\s*(?:no\.?|number|ending(?: in| with)?))?""" +
+            """\s*[:\-]?\s*(?:\d{1,3}(?=[x*]))?[x*.\-]*\s*\d*?(\d{3,4})(?!\d)""",
     )
 
     private val REFERENCE = regex(
@@ -160,7 +170,7 @@ object SmsParser {
     private val PAYEE_CREDITED = regex(""";\s*([a-z][a-z0-9 &'.\-]{1,40}?) credited\b""")
     private val PAID_TO = nameAfter("to|at")
     private val CAME_FROM = nameAfter("from|by")
-    private val NOT_A_NAME = regex("""a/c|\b(?:ac|acct|account|card|your|you|block|report|call|sms|rs|inr)\b""")
+    private val NOT_A_NAME = regex("""a/c|\b(?:ac|acct|account|card|your|you|block|report|call|sms|rs\d*|inr\d*)\b""")
 
     private fun nameAfter(words: String) = regex(
         """\b(?:$words)\b[ :]+(?:vpa )?([a-z0-9*][a-z0-9 &'._\-*/]{1,40}?)""" +
@@ -174,6 +184,10 @@ object SmsParser {
         """(?<!\d)(?:(20\d\d)-(\d\d)-(\d\d)|(\d{1,2})(?=([-/.])\d{1,2}\5\d\d|[-/ ]?(?:$MONTH))""" +
             """[-/. ]?(\d{1,2}|(?:$MONTH)[a-z]*)[-/ .,']{0,3}(\d{4}|\d\d))(?!\d)""",
     )
-    private val WALLET = regex("""\byour \w*wallet\b""")
+    private val WALLET = regex("""\byour \w*wallet\b|\b(?:paytm|pay) (?:wallet|balance)\b""")
+    private val PHONE_ACCOUNT = regex("""\byour account (?:no\.? ?)?[6-9]\d{9}(?!\d)""")
+    private val PASSBOOK = regex("""\bpassbook balance\b""")
+    // "SB-xxx1234" is a savings account at banks that never write the word.
+    private val FROM_A_BANK = regex("""a/c|\b(?:ac|acct|account|card|savings)\b|bank|\bsb-x""")
     private val SPACES = Regex("\\s+")
 }
