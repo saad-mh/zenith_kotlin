@@ -93,6 +93,22 @@ class SmsImportTest {
     }
 
     @Test
+    fun earlierImportsLeftUncategorisedCanBeFiled() {
+        receive(spend(10, "SWIGGY", 9))
+        import(scanned())
+        // As it was before the rules: imported, and also one typed by hand, both under "Uncategorized".
+        runBlocking { graph.transactions.save(ledger().single().copy(categoryId = 1)) }
+        entry(500, "SWIGGY")
+        runBlocking { graph.transactions.save(ledger().first { it.amount == 500L }.copy(categoryId = 1)) }
+
+        val model = graph.smsImport()
+        awaitUntil { model.state.value.untagged == 1 }
+        model.tagEarlier()
+        awaitUntil { model.state.value.notice != null && model.state.value.untagged == 0 }
+        assertEquals(mapOf(1000L to 3L, 500L to 1L), ledger().associate { it.amount to it.categoryId })
+    }
+
+    @Test
     fun anEntryAddedDuringTheReviewIsNotAddedAgain() {
         receive(spend(10, "BAKERY", 1))
         receive(spend(30, "BOOKS", 3), now + 1)

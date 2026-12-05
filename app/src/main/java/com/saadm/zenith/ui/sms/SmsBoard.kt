@@ -4,6 +4,7 @@ import com.saadm.zenith.data.entity.CategoryEntity
 import com.saadm.zenith.data.entity.PayeeEntity
 import com.saadm.zenith.data.entity.SmsRecordEntity
 import com.saadm.zenith.data.entity.SmsRuleEntity
+import com.saadm.zenith.data.entity.SmsStatus
 import com.saadm.zenith.data.entity.TransactionEntity
 import com.saadm.zenith.data.entity.TxnType
 import com.saadm.zenith.domain.sms.SmsChoice
@@ -52,6 +53,25 @@ fun smsBoard(
         SmsItem(key, row, edits[key] ?: suggested(row, rules, context, today, zone))
     }
     return SmsBoard(items, review.seen, messages)
+}
+
+/**
+ * Entries made from a message and still "Uncategorized", given the category they would get today.
+ * Entries typed by hand, and ones a message was only matched to, are left alone.
+ */
+fun retagged(
+    records: List<SmsRecordEntity>,
+    ledger: List<TransactionEntity>,
+    categories: List<CategoryEntity>
+): List<TransactionEntity> {
+    val imported = records.filter { it.status == SmsStatus.IMPORTED }.mapNotNull { it.txnId }.toSet()
+    val unfiled = categories.filter { it.isDefault }.map { it.id }.toSet()
+    return ledger.filter { it.id in imported && it.categoryId in unfiled }.mapNotNull { entry ->
+        if (entry.type != TxnType.EXPENSE && entry.type != TxnType.INCOME && entry.type != TxnType.DUE_TO) return@mapNotNull null
+        val kind = if (entry.type == TxnType.INCOME) TxnType.INCOME else TxnType.EXPENSE
+        val usable = categories.filter { it.txnType == kind && !it.isDeleted }
+        guessCategory(entry.note.orEmpty(), ledger, usable)?.let { entry.copy(categoryId = it) }
+    }
 }
 
 private fun suggested(

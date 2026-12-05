@@ -205,6 +205,9 @@ private fun RangeCard(state: SmsImportState, viewModel: SmsImportViewModel) {
                 Modifier.fillMaxWidth(),
                 enabled = !state.busy
             )
+            if (state.untagged > 0) {
+                SecondaryButton("Categorise ${state.untagged} earlier imports", viewModel::tagEarlier, Modifier.fillMaxWidth())
+            }
         }
     }
 }

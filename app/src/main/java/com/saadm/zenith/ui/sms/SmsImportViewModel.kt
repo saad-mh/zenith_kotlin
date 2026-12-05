@@ -56,7 +56,9 @@ data class SmsImportState(
     val ticks: Map<String, Boolean> = emptyMap(),
     /** Rows the user says are the entry shown beside them. */
     val same: Set<String> = emptySet(),
-    val notice: String? = null
+    val notice: String? = null,
+    /** Earlier imports still uncategorised that could now be filed. */
+    val untagged: Int = 0
 ) {
     fun canAdd(item: SmsItem): Boolean =
         item.row.group != SmsGroup.IN_LEDGER && item.row.group != SmsGroup.NEEDS_LOOK && item.choice.complete
@@ -173,6 +175,17 @@ class SmsImportViewModel @Inject constructor(
         refresh()
     }
 
+    fun tagEarlier() = attempt("The categories could not be changed.") {
+        val count = sms.atomically {
+            val changed = retagged(sms.records(), transactions.all(), categories.observeAll().first())
+            val now = System.currentTimeMillis()
+            transactions.saveAll(changed.map { it.copy(updatedAt = now) })
+            changed.size
+        }
+        _state.update { it.copy(notice = "Categorised $count earlier imports.") }
+        refresh()
+    }
+
     fun import() {
         val now = _state.value
         if (now.busy) return
@@ -235,6 +248,7 @@ class SmsImportViewModel @Inject constructor(
                 board = board,
                 context = context,
                 accounts = balances,
+                untagged = retagged(records, context.ledger, context.categories).size,
                 lastImport = records.filter { r -> r.status != SmsStatus.IGNORED }.mapNotNull { r -> r.receivedAt }.maxOrNull()
             )
         }
