@@ -19,7 +19,7 @@ data class SmsTxn(
     val needsLook: Boolean get() = amount == null || isDebit == null
 }
 
-enum class SmsDrop { PERSONAL_SENDER, OTP, FAILED, REQUEST, NOT_YET, OFFER, NOT_A_TRANSACTION }
+enum class SmsDrop { PERSONAL_SENDER, OTP, FAILED, REQUEST, NOT_YET, OFFER, WALLET, NOT_A_TRANSACTION }
 
 sealed interface SmsResult {
     data class Read(val txn: SmsTxn) : SmsResult
@@ -47,6 +47,8 @@ object SmsParser {
 
         val account = ACCOUNT.find(done)?.groupValues?.get(1)
         val refNo = REFERENCE.find(done)?.groupValues?.get(1)
+        // A prepaid wallet is not one of the user's bank accounts or cards.
+        if (account == null && WALLET.containsMatchIn(body)) return drop(SmsDrop.WALLET)
         if (account == null && refNo == null && OFFER.containsMatchIn(body)) return drop(SmsDrop.OFFER)
         if (verb == null && NOT_YET.containsMatchIn(body)) return drop(SmsDrop.NOT_YET)
 
@@ -84,16 +86,16 @@ object SmsParser {
     private fun counterparty(text: String, isDebit: Boolean?): String? {
         UPI_ID.find(text)?.let { return it.value }
         if (isDebit == null) return null
-        if (isDebit) PAYEE_CREDITED.find(text)?.let { return it.groupValues[1].trim() }
+        if (isDebit) PAYEE_CREDITED.find(text)?.let { return it.groupValues[1].trim().replace(SPACES, " ") }
         return (if (isDebit) PAID_TO else CAME_FROM).findAll(text)
-            .map { it.groupValues[1].trim() }
+            .map { it.groupValues[1].trim().replace(SPACES, " ") }
             .firstOrNull { name -> name.any { it.isLetter() } && !NOT_A_NAME.containsMatchIn(name) }
     }
 
     /** The first date in the text that exists and is not after the message arrived. */
     private fun date(text: String, received: LocalDate?): LocalDate? =
         DATE.findAll(text).firstNotNullOfOrNull { match ->
-            val (isoYear, isoMonth, isoDay, day, month, year) = match.destructured
+            val (isoYear, isoMonth, isoDay, day, _, month, year) = match.destructured
             val date = try {
                 if (isoYear.isNotEmpty()) {
                     LocalDate.of(isoYear.toInt(), isoMonth.toInt(), isoDay.toInt())
@@ -110,8 +112,8 @@ object SmsParser {
     private fun regex(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE)
 
     private val NOT_YET = regex(
-        """\b(?:will|shall|would|can|could|may|to) be (?:auto[- ]?)?(?:debited|credited|deducted|charged|paid)\b|""" +
-            """\b(?:is|are|falls?) due\b|\bdue (?:on|by|date)\b""",
+        """\b(?:will|shall|would|can|could|may|to) be (?:auto[- ]?)?(?:debited|credited|deducted|charged|paid|refunded|reversed)\b|""" +
+            """\b(?:is|are|falls?) due\b|\bdue (?:on|by|date)\b|\bignore if (?:already )?paid\b""",
     )
 
     // The earliest verb wins: "A/c debited; RAVI credited" is a debit.
@@ -140,21 +142,21 @@ object SmsParser {
     private val BALANCE_BEFORE = regex(
         """(?:bal|balance|limit|lmt|outstanding|due)\b\.?""" +
             """(?:\s+(?:in|of|for|on)\s+(?:your\s+)?(?:a/c|acct?|account|card)\s*(?:no\.?\s*)?[x*]*\d+)?""" +
-            """(?:\s+as (?:on|of) [a-z0-9/\-]+)?[a-z :=\-]{0,25}$""",
+            """(?:\s+maintained)?(?:\s+as (?:on|of) [a-z0-9/\-]+)?[a-z :=\-]{0,25}$""",
     )
     private val FOREIGN = regex("""\b(?:USD|EUR|GBP|AED|SGD|AUD|CAD|JPY) ?\d""")
 
     private val ACCOUNT = regex(
         """(?<![a-z])(?:a/c|acct?|account|card)(?![a-z])\.?(?:\s*(?:no\.?|number|ending(?: in| with)?))?""" +
-            """\s*[:\-]?\s*[x*.\-]*\s*(\d{3,4})(?!\d)""",
+            """\s*[:\-]?\s*[x*.\-]*\s*\d*?(\d{3,4})(?!\d)""",
     )
 
     private val REFERENCE = regex(
-        """\b(?:ref(?:erence)?|rrn|utr|txn ?id|upi)\s*(?:ref(?:erence)?)?\s*(?:no|num(?:ber)?|id)?""" +
-            """[\s.:#/\-]*([a-z]{0,6}\d{6,}[a-z0-9]*)""",
+        """\b(?:ref(?:erence)?|rrn|utr|txn ?id|upi)\.?\s*(?:ref(?:erence)?)?\.?\s*(?:no|num(?:ber)?|id)?""" +
+            """[\s.:#/\-]*((?=(?:[a-z]*\d){4})[a-z0-9]{8,})""",
     )
 
-    private val UPI_ID = regex("""[a-z0-9][a-z0-9._\-]+@[a-z][a-z0-9]+\b(?!\.[a-z])""")
+    private val UPI_ID = regex("""[a-z0-9*][a-z0-9._\-]+@[a-z][a-z0-9]+\b(?!\.[a-z])""")
     private val PAYEE_CREDITED = regex(""";\s*([a-z][a-z0-9 &'.\-]{1,40}?) credited\b""")
     private val PAID_TO = nameAfter("to|at")
     private val CAME_FROM = nameAfter("from|by")
@@ -168,6 +170,10 @@ object SmsParser {
     private const val MONTH = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec"
     private val MONTHS = MONTH.split("|")
     private val DATE = regex(
-        """(?<!\d)(?:(20\d\d)-(\d\d)-(\d\d)|(\d{1,2})[-/ .]?(\d{1,2}(?=[-/.])|(?:$MONTH)[a-z]*)[-/ .,']{0,2}(\d{4}|\d\d))(?!\d)""",
+        // A date in figures needs the same separator twice, so amounts and account digits don't pass for one.
+        """(?<!\d)(?:(20\d\d)-(\d\d)-(\d\d)|(\d{1,2})(?=([-/.])\d{1,2}\5\d\d|[-/ ]?(?:$MONTH))""" +
+            """[-/. ]?(\d{1,2}|(?:$MONTH)[a-z]*)[-/ .,']{0,3}(\d{4}|\d\d))(?!\d)""",
     )
+    private val WALLET = regex("""\byour \w*wallet\b""")
+    private val SPACES = Regex("\\s+")
 }
