@@ -9,6 +9,18 @@ Everything stays on the device. There is no account and no internet permission.
 
 See [CHANGELOG.md](CHANGELOG.md) for what is in each release.
 
+## Import from SMS
+
+Optional. **Settings > Import > Import from SMS** reads bank messages on the phone when you press Scan and
+adds only what you tick. Message text is never stored or exported. Sharing or pasting a single message works
+without any permission.
+
+Android may block the SMS permission for an app installed from an APK file. If it does:
+
+1. Open **Settings > Apps > Zenith** (or the app's **Open App info** button).
+2. Tap the ⋮ menu and choose **Allow restricted settings**.
+3. Under **Permissions**, allow **SMS**.
+
 ## Build
 
 Needs JDK 21 and the Android SDK (platform 36.1). Android 12 or newer to run.
