@@ -25,6 +25,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.saadm.zenith.ui.sms.SharedSmsSheet
 import com.saadm.zenith.ui.sms.SmsImportScreen
 import com.saadm.zenith.ui.sms.SharedSmsViewModel
+import com.saadm.zenith.ui.update.UpdateSheet
+import com.saadm.zenith.ui.update.UpdateViewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.Lifecycle
@@ -70,8 +72,11 @@ fun ZenithApp(
     transitionStyle: TransitionStyle,
     sharedText: String? = null,
     onSharedTextTaken: () -> Unit = {},
-    sms: SharedSmsViewModel = hiltViewModel()
+    sms: SharedSmsViewModel = hiltViewModel(),
+    updates: UpdateViewModel = hiltViewModel()
 ) {
+    val update by updates.state.collectAsState()
+    LaunchedEffect(Unit) { updates.checkIfDue() }
     val navController = rememberNavController()
     val question by sms.question.collectAsState()
     LaunchedEffect(sharedText) {
@@ -104,7 +109,8 @@ fun ZenithApp(
         edit = { id -> push(Destination.editRoute(id)) },
         repeat = { id -> push(Destination.repeatRoute(id)) },
         pasteSms = sms::check,
-        smsImport = { push(Destination.SmsImport.route) }
+        smsImport = { push(Destination.SmsImport.route) },
+        checkUpdates = updates::check
     )
 
     NavHost(
@@ -186,4 +192,5 @@ fun ZenithApp(
         }
     }
     SharedSmsSheet(question, sms) { push(Destination.SMS_ROUTE) }
+    UpdateSheet(update, updates)
 }

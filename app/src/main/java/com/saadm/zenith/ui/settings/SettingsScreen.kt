@@ -51,7 +51,9 @@ private class SettingsActions(
     val payees: () -> Unit,
     val budgets: () -> Unit,
     val fillCategory: (Boolean) -> Unit,
-    val haptics: (Boolean) -> Unit
+    val haptics: (Boolean) -> Unit,
+    val checkUpdates: () -> Unit,
+    val autoUpdate: (Boolean) -> Unit
 )
 
 @Composable
@@ -60,6 +62,7 @@ fun SettingsScreen(
     onOpenCategories: () -> Unit,
     onOpenPayees: () -> Unit,
     onOpenBudgets: () -> Unit,
+    onCheckUpdates: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -74,7 +77,9 @@ fun SettingsScreen(
         payees = onOpenPayees,
         budgets = onOpenBudgets,
         fillCategory = viewModel::setFillCategory,
-        haptics = viewModel::setHaptics
+        haptics = viewModel::setHaptics,
+        checkUpdates = onCheckUpdates,
+        autoUpdate = viewModel::setAutoUpdateCheck
     )
     SettingsContent(
         state = loaded,
@@ -106,8 +111,10 @@ fun SettingsScreen(
         )
         SettingsDialog.Privacy -> ActionSheet(
             title = "Privacy",
-            message = "Zenith has no account, no sign-in, no bank link and no internet permission. Your data is " +
-                "stored on this device. SMS access is optional: messages are read here, only when you scan. It leaves when you export, back up or share it yourself. If Android's " +
+            message = "Zenith has no account, no sign-in and no bank link. Your data is stored on this device. It goes " +
+                "online only to look for and download its own updates from GitHub, when you ask or have switched on " +
+                "weekly checks; none of your data is sent. SMS access is optional: messages are read here, only " +
+                "when you scan. Your data leaves when you export, back up or share it yourself. If Android's " +
                 "backup is turned on for this phone, Android may also include it in your Google account backup " +
                 "or in a transfer to a new phone.",
             dismissLabel = "Close",
@@ -210,6 +217,8 @@ private fun SettingsContent(
             SettingsRow(Lu.lucide_ic_circle_question_mark, Tile.Blue, "Help", onClick = { actions.open(SettingsDialog.Help) })
             SettingsRow(Lu.lucide_ic_scale, Tile.Teal, "Open-source licences", onClick = { actions.page(SettingsPage.Licences) })
             SettingsRow(Lu.lucide_ic_info, Tile.Indigo, "Version", value = version)
+            SettingsRow(Lu.lucide_ic_refresh_cw, Tile.Green, "Check for updates", onClick = actions.checkUpdates)
+            SettingsSwitchRow(Lu.lucide_ic_calendar_days, Tile.Orange, "Check weekly", preferences.autoUpdateCheck, actions.autoUpdate)
         }
         debugTools()
         Text(
@@ -252,6 +261,6 @@ internal fun DeleteAllSheet(onDismiss: () -> Unit, onConfirm: (String) -> Unit) 
 @Preview
 @Composable
 internal fun SettingsPreview() {
-    val actions = SettingsActions({}, {}, {}, {}, {}, {}, {}, {})
+    val actions = SettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     PalettePreview { SettingsContent(SettingsState(AppPreferences(), emptyList()), actions, debugTools = {}) }
 }

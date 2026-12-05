@@ -1,13 +1,20 @@
 # Zenith
 
 An offline personal money tracker for Android: spending, income, budgets and who owes whom.
-Everything stays on the device. There is no account and no internet permission.
+Everything stays on the device and there is no account. The app goes online only to update itself.
 
 | Overview | Insights | Budgets | Settings |
 |---|---|---|---|
 | ![Overview](docs/screenshots/overview.png) | ![Insights](docs/screenshots/insights.png) | ![Budgets](docs/screenshots/budgets.png) | ![Settings](docs/screenshots/settings.png) |
 
 See [CHANGELOG.md](CHANGELOG.md) for what is in each release.
+
+## Updates
+
+**Settings > About > Check for updates** looks at the latest GitHub release, and **Check weekly** (off until
+you switch it on) does so by itself. A newer version is downloaded, checked against the release's checksum and
+handed to Android, which refuses anything signed with another key. Android asks once to let Zenith install
+apps. Versions before 2.3 have no updater: install 2.3 by hand.
 
 ## Import from SMS
 
@@ -63,6 +70,17 @@ keyPassword=your-key-password
 ```
 
 Without `keystore.properties` the release APK is built unsigned.
+
+### Publishing a release
+Set `major` and `minor`, build once so `build` goes up, add the `## major.minor` section to the changelog,
+commit and merge. Then, on an up to date `master`:
+
+```bash
+scripts/release.sh
+```
+
+It tests, builds the signed APK, writes `latest.json` (which installed apps read) and publishes both.
+`scripts/release.sh --dry-run` stops before publishing.
 
 ### Screenshot tests
 `./gradlew testDebugUnitTest -Proborazzi.verify` compares against `app/src/testDebug/screenshots`

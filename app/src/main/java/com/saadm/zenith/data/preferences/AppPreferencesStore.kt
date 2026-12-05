@@ -55,7 +55,10 @@ data class AppPreferences(
     val defaultExpenseCategory: Long? = null,
     val defaultIncomeCategory: Long? = null,
     /** Bold the balance and headings of a shared statement the WhatsApp way. */
-    val whatsappBold: Boolean = false
+    val whatsappBold: Boolean = false,
+    /** Look for a newer release once a week. Off until switched on: it is the only reason to go online. */
+    val autoUpdateCheck: Boolean = false,
+    val lastUpdateCheck: Long = 0
 )
 
 class AppPreferencesStore(private val dataStore: DataStore<Preferences>) {
@@ -107,7 +110,9 @@ class AppPreferencesStore(private val dataStore: DataStore<Preferences>) {
                 addSheetOpens = preferences[PreferenceKeys.ADD_SHEET_OPENS] ?: 0,
                 defaultExpenseCategory = preferences[PreferenceKeys.DEFAULT_EXPENSE_CATEGORY],
                 defaultIncomeCategory = preferences[PreferenceKeys.DEFAULT_INCOME_CATEGORY],
-                whatsappBold = preferences[PreferenceKeys.WHATSAPP_BOLD] ?: false
+                whatsappBold = preferences[PreferenceKeys.WHATSAPP_BOLD] ?: false,
+                autoUpdateCheck = preferences[PreferenceKeys.AUTO_UPDATE_CHECK] ?: false,
+                lastUpdateCheck = preferences[PreferenceKeys.LAST_UPDATE_CHECK] ?: 0
             )
         }
 
@@ -175,6 +180,10 @@ class AppPreferencesStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun updateWhatsappBold(enabled: Boolean) = set(PreferenceKeys.WHATSAPP_BOLD, enabled)
 
+    suspend fun updateAutoUpdateCheck(enabled: Boolean) = set(PreferenceKeys.AUTO_UPDATE_CHECK, enabled)
+
+    suspend fun updateLastUpdateCheck(at: Long) = set(PreferenceKeys.LAST_UPDATE_CHECK, at)
+
     suspend fun countAddSheetOpen() {
         dataStore.edit { prefs -> prefs[PreferenceKeys.ADD_SHEET_OPENS] = (prefs[PreferenceKeys.ADD_SHEET_OPENS] ?: 0) + 1 }
     }
@@ -219,6 +228,8 @@ class AppPreferencesStore(private val dataStore: DataStore<Preferences>) {
         val ADD_SHEET_OPENS = intPreferencesKey("add_sheet_opens")
         val DEFAULT_EXPENSE_CATEGORY = longPreferencesKey("default_expense_category")
         val WHATSAPP_BOLD = booleanPreferencesKey("whatsapp_bold")
+        val AUTO_UPDATE_CHECK = booleanPreferencesKey("auto_update_check")
+        val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
         val DEFAULT_INCOME_CATEGORY = longPreferencesKey("default_income_category")
     }
 }
