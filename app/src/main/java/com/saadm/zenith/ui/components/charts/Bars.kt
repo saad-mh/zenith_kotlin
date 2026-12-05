@@ -1,5 +1,7 @@
 package com.saadm.zenith.ui.components.charts
 
+import com.saadm.zenith.ui.components.grownTo
+import androidx.compose.runtime.key
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +39,10 @@ fun MonthlyBars(
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = ZenithType.caption.copy(color = colors.inkMuted)
     val top = maxOf(bars.maxOfOrNull { it.amount } ?: 0L, projection ?: 0L, average ?: 0L).coerceAtLeast(1L)
+    // Bars, average and projection are moved as shares of the plot, so a change of scale glides too.
+    val heights = bars.mapIndexed { index, bar -> key(index) { grownTo(bar.amount.toFloat() / top) } }
+    val averageHeight = grownTo((average ?: 0L).toFloat() / top)
+    val projectionHeight = grownTo((projection ?: 0L).toFloat() / top)
     val description = buildString {
         append("Monthly spending. ")
         bars.forEachIndexed { index, bar ->
@@ -60,13 +66,13 @@ fun MonthlyBars(
         val slot = size.width / bars.size.coerceAtLeast(1)
         val barWidth = slot * 0.56f
         val dash = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))
-        fun yFor(value: Long): Float = plotBottom - plotHeight * (value.toFloat() / top)
+        fun yFor(share: Float): Float = plotBottom - plotHeight * share
 
         bars.forEachIndexed { index, bar ->
             val x = slot * index + (slot - barWidth) / 2
             val isCurrent = index == currentIndex
             val color = if (isCurrent) colors.chart(0) else colors.chart(2)
-            val barTop = yFor(bar.amount)
+            val barTop = yFor(heights[index].value)
             drawRoundRect(
                 color = colors.surfaceSunken,
                 topLeft = Offset(x, plotTop),
@@ -80,7 +86,7 @@ fun MonthlyBars(
                 cornerRadius = CornerRadius(4.dp.toPx())
             )
             if (isCurrent && projection != null && projection > bar.amount) {
-                val projectedTop = yFor(projection)
+                val projectedTop = yFor(projectionHeight.value).coerceAtMost(barTop)
                 drawRoundRect(
                     color = color,
                     topLeft = Offset(x, projectedTop),
@@ -94,7 +100,7 @@ fun MonthlyBars(
         }
 
         average?.let {
-            val y = yFor(it)
+            val y = yFor(averageHeight.value)
             drawLine(
                 color = colors.ink,
                 start = Offset(0f, y),

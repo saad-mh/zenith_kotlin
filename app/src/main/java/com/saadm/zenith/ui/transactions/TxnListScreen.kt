@@ -1,5 +1,10 @@
 package com.saadm.zenith.ui.transactions
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.LaunchedEffect
+import com.saadm.zenith.domain.transaction.TxnItem
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.res.painterResource
@@ -26,9 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -71,10 +73,17 @@ fun TransactionsScreen(
     onAdd: () -> Unit,
     onEdit: (Long) -> Unit,
     onRepeat: (Long) -> Unit,
+    monthsBack: Int = 0,
     viewModel: TxnListViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
-    var openId by remember { mutableStateOf<Long?>(null) }
+    // Once: coming back to this screen must keep the month the user moved to.
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!opened) viewModel.showMonth(monthsBack)
+        opened = true
+    }
+    val sheets = rememberTxnSheetState()
     val loaded = state
 
     Column(Modifier.fillMaxSize()) {
@@ -99,34 +108,17 @@ fun TransactionsScreen(
                 onFilter = viewModel::setFilter,
                 onQuery = viewModel::setQuery,
                 onSearchAllMonths = viewModel::searchAllMonths,
-                onOpen = { openId = it },
+                onOpen = { item -> sheets.open(item, onEdit) },
+                onDetails = { sheets.detailsId = it },
+                onDelete = { sheets.deleteId = it },
                 onAdd = onAdd,
                 onClearFilters = viewModel::clearFilters
             )
         }
     }
 
-    // Looked up by id, so the sheet follows changes and closes once the row is gone.
-    val open = loaded?.days?.flatMap { it.items }?.firstOrNull { it.txn.id == openId }
-    if (loaded != null && open != null) {
-        TxnDetailSheet(
-            item = open,
-            names = loaded.names,
-            today = loaded.today,
-            onEdit = {
-                openId = null
-                onEdit(open.txn.id)
-            },
-            onRepeat = {
-                openId = null
-                onRepeat(open.txn.id)
-            },
-            onDelete = {
-                viewModel.delete(open)
-                openId = null
-            },
-            onDismiss = { openId = null }
-        )
+    if (loaded != null) {
+        TxnSheets(sheets, loaded.days.flatMap { it.items }, loaded.names, loaded.today, onEdit, onRepeat, viewModel::delete)
     }
 }
 
@@ -139,10 +131,12 @@ private fun TxnListContent(
     onFilter: (TxnFilter) -> Unit,
     onQuery: (String) -> Unit,
     onSearchAllMonths: () -> Unit,
-    onOpen: (Long) -> Unit,
+    onOpen: (TxnItem) -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
-    onClearFilters: () -> Unit = {}
+    onClearFilters: () -> Unit = {},
+    onDetails: (Long) -> Unit = {},
+    onDelete: (Long) -> Unit = {}
 ) {
     val colors = zenithColors()
     val start = state.period.startDate
@@ -239,7 +233,14 @@ private fun TxnListContent(
             Column(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)) {
                 DayHeader(dayLabel(day.date, state.today), day.total)
                 day.items.forEach { item ->
-                    key(item.txn.id) { TxnItemRow(item, onClick = { onOpen(item.txn.id) }) }
+                    key(item.txn.id) {
+                        TxnItemRow(
+                            item,
+                            onClick = { onOpen(item) },
+                            onDetails = { onDetails(item.txn.id) },
+                            onDelete = { onDelete(item.txn.id) }
+                        )
+                    }
                 }
             }
         }

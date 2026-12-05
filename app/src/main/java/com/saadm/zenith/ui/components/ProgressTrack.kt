@@ -1,5 +1,6 @@
 package com.saadm.zenith.ui.components
 
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +31,7 @@ fun ProgressTrack(
 ) {
     val colors = zenithColors()
     val fraction = progress.coerceIn(0f, 1f)
+    val drawn by grownTo(fraction)
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -48,11 +50,11 @@ fun ProgressTrack(
             size = Size(size.width, barHeight),
             cornerRadius = radius
         )
-        if (fraction > 0f) {
+        if (drawn > 0f) {
             drawRoundRect(
                 color = fillColor ?: colors.primaryStrong,
                 topLeft = Offset(0f, top),
-                size = Size(size.width * fraction, barHeight),
+                size = Size(size.width * drawn, barHeight),
                 cornerRadius = radius
             )
         }

@@ -1,6 +1,7 @@
 package com.saadm.zenith.ui.add
 
-import com.saadm.zenith.ui.components.ZenithTextField
+import com.saadm.zenith.ui.components.rememberHaptics
+import com.saadm.zenith.ui.components.categoryIcon
 import com.saadm.zenith.ui.components.Lu
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
@@ -15,8 +16,43 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
-import android.view.HapticFeedbackConstants
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.AnimatedContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +79,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.saadm.zenith.data.entity.CategoryEntity
+import com.saadm.zenith.ui.settings.DEFAULT_TRANSITION_DURATION_MILLIS
+import com.saadm.zenith.ui.settings.DEFAULT_TRANSITION_STYLE
+import com.saadm.zenith.ui.settings.TransitionStyle
+import com.saadm.zenith.data.entity.AccountBalance
 import com.saadm.zenith.data.entity.TxnType
 import com.saadm.zenith.domain.model.MoneyFormatter
 import com.saadm.zenith.domain.transaction.dayLabel
@@ -60,82 +100,153 @@ import com.saadm.zenith.ui.theme.ZenithType
 import com.saadm.zenith.ui.theme.zenithColors
 import java.time.LocalDate
 
-private enum class Step { Amount, Details, Who, Split }
+// In the order they are walked, which decides the way each one slides in.
+private enum class Step { Amount, Person, Who, Split }
+
+/** What stands in place of the number pad. */
+private enum class Panel { Pad, Note, Category, Date, Account }
+
+// Four rows of keys, the save key and the gaps between them.
+private val padHeight = 332.dp
 
 /** Add or edit an entry: the amount first, then the details. */
 @Composable
-fun AddTransactionFlow(onDismissRequest: () -> Unit, viewModel: AddTxnViewModel = hiltViewModel()) {
+fun AddTransactionFlow(
+    onDismissRequest: () -> Unit,
+    transitionDurationMillis: Int = DEFAULT_TRANSITION_DURATION_MILLIS,
+    transitionStyle: TransitionStyle = DEFAULT_TRANSITION_STYLE,
+    viewModel: AddTxnViewModel = hiltViewModel()
+) {
     val form by viewModel.form.collectAsState()
     val options by viewModel.options.collectAsState()
     val saved by viewModel.saved.collectAsState()
     val draftHint by viewModel.draftHint.collectAsState()
     var step by rememberSaveable { mutableStateOf(Step.Amount) }
+    var panel by rememberSaveable { mutableStateOf(Panel.Pad) }
+    val fades = transitionStyle.fades
+    val slides = transitionStyle.slides
     val context = LocalContext.current
 
-    val view = LocalView.current
+    val haptics = rememberHaptics()
     LaunchedEffect(saved) {
         val done = saved ?: return@LaunchedEffect
-        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        haptics.click()
         done.request?.let(context::shareText)
         onDismissRequest()
     }
     // Only a new expense can be split.
     val canSplit = !viewModel.isEdit && form.type == TxnType.EXPENSE
-    val startSplit = { step = Step.Who }
+    val next = form.amountNext(viewModel.isEdit, viewModel.isRepeat)
+    // A due moves no money, so it has no account.
+    val shownPanel = if (panel == Panel.Account && form.kind == AddKind.Owed) Panel.Pad else panel
 
     val title = when {
         viewModel.isEdit -> "Edit transaction"
         viewModel.isRepeat -> "Repeat transaction"
         else -> "Add transaction"
     }
-    // The amount step uses the whole height; the other steps are as tall as their content.
-    ZenithBottomSheet(onDismissRequest, fill = step == Step.Amount) {
-        if (step != Step.Amount) {
-            Text(title, style = ZenithType.subheading, color = zenithColors().ink)
+    ZenithBottomSheet(onDismissRequest, fill = true) {
+        BackHandler(enabled = step != Step.Amount || shownPanel != Panel.Pad) {
+            when (step) {
+                Step.Amount -> panel = Panel.Pad
+                Step.Split -> step = Step.Who
+                Step.Person, Step.Who -> step = Step.Amount
+            }
         }
-        when (step) {
-            Step.Details -> DetailsStep(
-                form = form,
-                options = options,
-                today = viewModel.today,
-                onChange = viewModel::change,
-                onText = viewModel::setText,
-                onAddPayee = { name -> viewModel.addPayee(name) { f, id -> f.copy(payeeId = id) } },
-                onBack = { step = Step.Amount },
-                onSave = viewModel::save,
-                onSplit = if (canSplit) startSplit else null
-            )
-            Step.Amount -> AmountStep(
-                title = title,
-                onClose = onDismissRequest,
-                draftHint = draftHint,
-                form = form,
-                categories = options.categoriesFor(form),
-                defaultCategory = options.defaultFor(form),
-                payeeName = options.payees.firstOrNull { it.id == form.payeeId }?.name,
-                accountName = options.accounts.firstOrNull { it.id == form.accountId }?.name,
-                today = viewModel.today,
-                onChange = viewModel::change,
-                onDetails = { step = Step.Details },
-                onSave = viewModel::save,
-                onSplit = if (canSplit) startSplit else null
-            )
-            Step.Who -> WhoStep(
-                form = form,
-                payees = options.payees,
-                onChange = viewModel::change,
-                onAddPerson = { name -> viewModel.addPayee(name) { f, id -> f.copy(people = f.people + id) } },
-                onBack = { step = Step.Amount },
-                onNext = { step = Step.Split }
-            )
-            Step.Split -> SplitStep(
-                form = form,
-                payees = options.payees,
-                onChange = viewModel::change,
-                onBack = { step = Step.Who },
-                onSave = viewModel::saveSplit
-            )
+        AnimatedContent(
+            targetState = step,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            transitionSpec = {
+                val towards = if (targetState > initialState) SlideDirection.Left else SlideDirection.Right
+                val spec = tween<IntOffset>(transitionDurationMillis)
+                val fade = tween<Float>(transitionDurationMillis)
+                ((if (slides) slideIntoContainer(towards, spec) else EnterTransition.None) +
+                    if (fades) fadeIn(fade) else EnterTransition.None) togetherWith
+                    ((if (slides) slideOutOfContainer(towards, spec) else ExitTransition.None) +
+                        if (fades) fadeOut(fade) else ExitTransition.None)
+            },
+            label = "step"
+        ) { shown ->
+            val name = when (shown) {
+                Step.Amount -> title
+                Step.Person -> "Choose person"
+                Step.Who -> "Who's sharing"
+                Step.Split -> "How to split"
+            }
+            StepPage(name, spread = shown == Step.Amount) {
+                when (shown) {
+                    Step.Amount -> AmountStep(
+                        title = title,
+                        onClose = onDismissRequest,
+                        draftHint = draftHint,
+                        form = form,
+                        categories = options.categoriesFor(form),
+                        defaultCategory = options.defaultFor(form),
+                        payeeName = options.payees.firstOrNull { it.id == form.payeeId }?.name,
+                        accounts = options.accounts,
+                        today = viewModel.today,
+                        onChange = viewModel::change,
+                        onText = viewModel::setText,
+                        panel = shownPanel,
+                        onPanel = { panel = it },
+                        panelMillis = transitionDurationMillis * 2 / 3,
+                        // A new due or payment is asked about after the amount, so it has no chip here.
+                        showPerson = form.needsPayee && (viewModel.isEdit || viewModel.isRepeat),
+                        canSplit = canSplit,
+                        next = next,
+                        onPerson = { step = Step.Person },
+                        onProceed = {
+                            when (next) {
+                                AmountNext.Save -> viewModel.save()
+                                AmountNext.Person -> step = Step.Person
+                                AmountNext.Sharing -> step = Step.Who
+                            }
+                        }
+                    )
+                    Step.Person -> PersonStep(
+                        form = form,
+                        payees = options.payees,
+                        saveLabel = saveLabel(form),
+                        onChange = viewModel::change,
+                        onAddPerson = { person -> viewModel.addPayee(person) { f, id -> f.copy(payeeId = id) } },
+                        onBack = { step = Step.Amount },
+                        onSave = viewModel::save
+                    )
+                    Step.Who -> WhoStep(
+                        form = form,
+                        payees = options.payees,
+                        onChange = viewModel::change,
+                        onAddPerson = { person -> viewModel.addPayee(person) { f, id -> f.copy(people = f.people + id) } },
+                        onBack = { step = Step.Amount },
+                        onNext = { step = Step.Split }
+                    )
+                    Step.Split -> SplitStep(
+                        form = form,
+                        payees = options.payees,
+                        onChange = viewModel::change,
+                        onBack = { step = Step.Who },
+                        onSave = viewModel::saveSplit
+                    )
+                }
+            }
         }
+    }
+}
+
+/** One step, filling the sheet and scrolling on its own. With [spread] its parts share out the height. */
+@Composable
+private fun StepPage(name: String, spread: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = name }) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(horizontal = ZenithSpacing.space4)
+                .padding(bottom = ZenithSpacing.space4),
+            verticalArrangement = if (spread) Arrangement.SpaceBetween else Arrangement.spacedBy(ZenithSpacing.space3),
+            content = content
+        )
     }
 }
 
@@ -147,6 +258,13 @@ private fun saveLabel(form: AddForm): String {
         else -> "payment"
     }
     return "Save $what" + (form.paise?.let { " · ${MoneyFormatter.format(it).text}" } ?: "")
+}
+
+internal fun directionLabel(type: TxnType): String = when (type) {
+    TxnType.DUE_TO -> "They owe me"
+    TxnType.DUE_FROM -> "I owe them"
+    TxnType.SETTLEMENT_TO -> "I paid"
+    else -> "They paid"
 }
 
 @Composable
@@ -168,14 +286,13 @@ private fun KindSwitch(form: AddForm, onChange: ((AddForm) -> AddForm) -> Unit) 
 @Composable
 private fun DirectionChips(form: AddForm, onChange: ((AddForm) -> AddForm) -> Unit) {
     if (form.kind.types.size <= 1) return
-    val labels = if (form.kind == AddKind.Owed) listOf("They owe me", "I owe them") else listOf("I paid", "They paid")
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)
     ) {
-        form.kind.types.forEachIndexed { index, type ->
-            FilterChip(labels[index], form.type == type, { onChange { it.copy(type = type) } })
+        form.kind.types.forEach { type ->
+            FilterChip(directionLabel(type), form.type == type, { onChange { it.copy(type = type) } })
         }
     }
 }
@@ -190,15 +307,22 @@ private fun AmountStep(
     categories: List<CategoryEntity>,
     defaultCategory: Long?,
     payeeName: String?,
-    accountName: String?,
+    accounts: List<AccountBalance>,
     today: LocalDate,
     onChange: ((AddForm) -> AddForm) -> Unit,
-    onDetails: () -> Unit,
-    onSave: () -> Unit,
-    onSplit: (() -> Unit)?
+    onText: (String) -> Unit,
+    panel: Panel,
+    onPanel: (Panel) -> Unit,
+    panelMillis: Int,
+    showPerson: Boolean,
+    canSplit: Boolean,
+    next: AmountNext,
+    onPerson: () -> Unit,
+    onProceed: () -> Unit
 ) {
     val colors = zenithColors()
     val gap = Arrangement.spacedBy(ZenithSpacing.space3)
+    fun toggle(wanted: Panel) = onPanel(if (panel == wanted) Panel.Pad else wanted)
     Column(verticalArrangement = gap) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
             IconButton(
@@ -212,7 +336,7 @@ private fun AmountStep(
         DirectionChips(form, onChange)
     }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = gap, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = gap, horizontalAlignment = Alignment.CenterHorizontally) {
         if (title != "Add transaction") Text(title, style = ZenithType.caption, color = colors.inkMuted)
         val shown = displayAmount(form.amount)
         Text(
@@ -232,105 +356,155 @@ private fun AmountStep(
         if (isSum(form.amount) && sum != null) {
             Text("= ${MoneyFormatter.format(sum).text}", style = ZenithType.bodyStrong, color = colors.ink)
         }
-        FilterChip(form.text.ifBlank { "Add note" }, false, onDetails, icon = Lu.lucide_ic_text_align_start)
+        if (panel == Panel.Note) {
+            NoteField(form.text, onText) { onPanel(Panel.Pad) }
+        } else {
+            FilterChip(form.text.ifBlank { "Add note" }, false, { onPanel(Panel.Note) }, icon = Lu.lucide_ic_text_align_start)
+        }
         if (form.amount.isNotEmpty() && draftHint) {
             Text("Closing keeps this as a draft", style = ZenithType.caption, color = colors.inkMuted)
         }
-        // A zero amount needs no telling off before anything is typed.
-        if (form.amount.isNotEmpty()) form.problem?.let { Text(it, style = ZenithType.caption, color = colors.inkMuted) }
+        // A zero amount needs no telling off before anything is typed. A missing person is asked for next.
+        if (form.amount.isNotEmpty() && form.paise == null) {
+            form.problem?.let { Text(it, style = ZenithType.caption, color = colors.inkMuted) }
+        }
     }
 
     Column(verticalArrangement = gap) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2),
-            verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)
-        ) {
-            CategoryChooser(categories, form.categoryId, defaultCategory) { id -> onChange { it.copy(categoryId = id, categoryPicked = true) } }
-            FilterChip(dayLabel(form.date, today), false, onDetails, icon = Lu.lucide_ic_calendar)
-            if (form.needsPayee) FilterChip(payeeName ?: "Choose person", false, onDetails, icon = Lu.lucide_ic_user)
-            // A due moves no money, so it has no account.
-            if (form.kind != AddKind.Owed) {
-                FilterChip(accountName ?: "Paid with", false, onDetails, icon = Lu.lucide_ic_wallet)
+        // What it is on the left, when and how on the right, so a long name never pushes the others about.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
+            val rows = Arrangement.spacedBy(ZenithSpacing.space2)
+            Column(Modifier.weight(1f), verticalArrangement = rows) {
+                effectiveCategory(categories, form.categoryId, defaultCategory)?.let { category ->
+                    FilterChip(
+                        category.name,
+                        false,
+                        { toggle(Panel.Category) },
+                        Modifier.semantics { contentDescription = "Category: ${category.name}. Change" },
+                        icon = categoryIcon(category.emoji)?.image ?: Lu.lucide_ic_tag
+                    )
+                }
+                // A due moves no money, so it has no account.
+                if (form.kind != AddKind.Owed) {
+                    val accountName = accounts.firstOrNull { it.id == form.accountId }?.name
+                    FilterChip(accountName ?: "Paid with", false, { toggle(Panel.Account) }, icon = Lu.lucide_ic_wallet)
+                }
+                if (showPerson) FilterChip(payeeName ?: "Choose person", false, onPerson, icon = Lu.lucide_ic_user)
             }
-            if (onSplit != null && form.problem == null) FilterChip("Split", false, onSplit, icon = Lu.lucide_ic_split)
+            Column(verticalArrangement = rows, horizontalAlignment = Alignment.End) {
+                FilterChip(dayLabel(form.date, today), false, { toggle(Panel.Date) }, icon = Lu.lucide_ic_calendar)
+                if (canSplit) {
+                    FilterChip("Split", form.split, { onChange { it.copy(split = !it.split) } }, icon = Lu.lucide_ic_split)
+                }
+            }
         }
-        NumPad(
-            onKey = { key -> onChange { it.copy(amount = typeKey(it.amount, key)) } },
-            saveLabel = saveLabel(form),
-            canSave = form.problem == null,
-            onSave = onSave
-        )
+        AnimatedContent(
+            targetState = panel,
+            transitionSpec = {
+                (fadeIn(tween(panelMillis)) + slideInVertically(tween(panelMillis)) { it / 8 }) togetherWith
+                    fadeOut(tween(panelMillis)) using SizeTransform(clip = false)
+            },
+            label = "panel"
+        ) { shown ->
+            // Date and account keep the pad's height so the chips stay put; a note has the keyboard there instead.
+            val height = if (shown == Panel.Note) 0.dp else padHeight
+            Box(Modifier.fillMaxWidth().heightIn(min = height)) {
+                when (shown) {
+                    Panel.Pad -> NumPad(
+                        onKey = { key -> onChange { it.copy(amount = typeKey(it.amount, key)) } },
+                        saveLabel = if (next == AmountNext.Save) saveLabel(form) else "Next",
+                        canSave = form.paise != null,
+                        onSave = onProceed,
+                        proceeds = next != AmountNext.Save
+                    )
+                    Panel.Note -> Unit
+                    Panel.Category -> CategoryWheel(
+                        categories,
+                        effectiveCategory(categories, form.categoryId, defaultCategory)?.id,
+                        onPick = { id -> onChange { it.copy(categoryId = id, categoryPicked = true) } },
+                        onDone = { onPanel(Panel.Pad) }
+                    )
+                    Panel.Date -> DateChips(form.date, today) { date ->
+                        onChange { it.copy(date = date) }
+                        onPanel(Panel.Pad)
+                    }
+                    Panel.Account -> AccountPanel(accounts, form.accountId) { id ->
+                        onChange { it.copy(accountId = id) }
+                        onPanel(Panel.Pad)
+                    }
+                }
+            }
+        }
     }
 }
 
+/** The note chip while it is being typed in: same place, same shape. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailsStep(
-    form: AddForm,
-    options: AddOptions,
-    today: LocalDate,
-    onChange: ((AddForm) -> AddForm) -> Unit,
-    onText: (String) -> Unit,
-    onAddPayee: (String) -> Unit,
-    onBack: () -> Unit,
-    onSave: () -> Unit,
-    onSplit: (() -> Unit)?
-) {
+private fun NoteField(text: String, onText: (String) -> Unit, onDone: () -> Unit) {
     val colors = zenithColors()
-    ZenithTextButton("Back to amount", onBack)
-    ZenithTextField(form.text, onText, "Merchant or note")
-
-    if (form.needsPayee) {
-        Label("Person")
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2),
-            verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)
-        ) {
-            options.payees.forEach { payee ->
-                FilterChip(payee.name, form.payeeId == payee.id, { onChange { it.copy(payeeId = payee.id) } })
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Held here so the cursor starts after what is already written.
+    var value by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    // Dismissing the keyboard finishes the note, so one Back is enough.
+    val keyboardUp = WindowInsets.isImeVisible
+    var wasUp by remember { mutableStateOf(false) }
+    LaunchedEffect(keyboardUp) {
+        if (keyboardUp) wasUp = true else if (wasUp) onDone()
+    }
+    BasicTextField(
+        value = value,
+        onValueChange = {
+            value = it
+            if (it.text != text) onText(it.text)
+        },
+        modifier = Modifier.width(IntrinsicSize.Max).widthIn(min = 200.dp).focusRequester(focus),
+        singleLine = true,
+        textStyle = ZenithType.body.copy(color = colors.ink),
+        cursorBrush = SolidColor(colors.link),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = {
+            keyboard?.hide()
+            onDone()
+        }),
+        decorationBox = { field ->
+            Row(
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 44.dp)
+                    .background(colors.surfaceSunken, CircleShape)
+                    .padding(horizontal = ZenithSpacing.space3),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)
+            ) {
+                Icon(painterResource(Lu.lucide_ic_text_align_start), contentDescription = null, tint = colors.ink, modifier = Modifier.size(16.dp))
+                Box {
+                    if (value.text.isEmpty()) Text("Merchant or note", style = ZenithType.body, color = colors.inkMuted)
+                    field()
+                }
             }
         }
-        NewPersonRow(onAddPayee)
-    }
-
-    val categories = options.categoriesFor(form)
-    if (categories.isNotEmpty()) {
-        Label("Category")
-        CategoryChooser(categories, form.categoryId, options.defaultFor(form)) { id -> onChange { it.copy(categoryId = id, categoryPicked = true) } }
-    }
-
-    // A due moves no money, so it has no account.
-    if (options.accounts.isNotEmpty() && form.kind != AddKind.Owed) {
-        Label("Paid with")
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2),
-            verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)
-        ) {
-            options.accounts.forEach { account ->
-                val selected = form.accountId == account.id
-                FilterChip(
-                    account.name,
-                    selected,
-                    { onChange { it.copy(accountId = if (selected) null else account.id) } }
-                )
-            }
-        }
-    }
-
-    Label("Date")
-    DateChips(form.date, today) { date -> onChange { it.copy(date = date) } }
-
-    form.problem?.let { Text(it, style = ZenithType.caption, color = colors.inkMuted) }
-    if (onSplit != null) {
-        SecondaryButton("Split with others", onSplit, Modifier.fillMaxWidth(), enabled = form.problem == null)
-    }
-    PrimaryButton(saveLabel(form), onSave, Modifier.fillMaxWidth(), enabled = form.problem == null)
-
+    )
 }
 
+/** Tapping the chosen account again clears it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Label(text: String) {
-    Text(text, style = ZenithType.bodyStrong, color = zenithColors().ink)
+private fun AccountPanel(accounts: List<AccountBalance>, chosen: Long?, onPick: (Long?) -> Unit) {
+    if (accounts.isEmpty()) {
+        Text("No accounts yet", style = ZenithType.caption, color = zenithColors().inkMuted)
+        return
+    }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2),
+        verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)
+    ) {
+        accounts.forEach { account ->
+            val selected = chosen == account.id
+            FilterChip(account.name, selected, { onPick(if (selected) null else account.id) })
+        }
+    }
 }
 
 @Preview
@@ -340,7 +514,10 @@ private fun AmountStepPreview() {
     val categories = listOf(CategoryEntity(1, "Food", "", "#000000", TxnType.EXPENSE, 0))
     PalettePreview {
         Column(verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space3)) {
-            AmountStep("Add transaction", {}, true, AddForm(today, amount = "2450", categoryId = 1), categories, 1, null, "HDFC UPI", today, {}, {}, {}, {})
+            AmountStep(
+                "Add transaction", {}, true, AddForm(today, amount = "2450", categoryId = 1), categories, 1, null,
+                emptyList(), today, {}, {}, Panel.Pad, {}, 200, false, true, AmountNext.Save, {}, {}
+            )
         }
     }
 }

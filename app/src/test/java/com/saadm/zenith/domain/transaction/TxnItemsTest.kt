@@ -43,6 +43,18 @@ class TxnItemsTest {
     }
 
     @Test
+    fun theNoteNamesARowAndTheCategoryStandsInForIt() {
+        val bare = TxnItems.of(listOf(txn(1, TxnType.EXPENSE, 100)), names).single()
+        assertEquals("Food" to "", bare.title to bare.detail)
+        val noted = TxnItems.of(listOf(txn(1, TxnType.EXPENSE, 100).copy(note = "Chai")), names).single()
+        assertEquals("Chai" to "Food", noted.title to noted.detail)
+        val due = TxnItems.of(listOf(txn(1, TxnType.DUE_TO, 100, payee = 7)), names).single()
+        assertEquals("Food" to "Dev owes you", due.title to due.detail)
+        val paid = TxnItems.of(listOf(txn(1, TxnType.SETTLEMENT_FROM, 100, payee = 7)), names).single()
+        assertEquals("Dev paid you" to "Settled", paid.title to paid.detail)
+    }
+
+    @Test
     fun dayLabels() {
         val today = LocalDate.of(2026, 10, 20)
         assertEquals("Today", dayLabel(today, today))

@@ -1,5 +1,7 @@
 package com.saadm.zenith.ui.home
 
+import kotlinx.coroutines.launch
+import com.saadm.zenith.domain.transaction.TxnNames
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.saadm.zenith.data.preferences.SettingsRepository
@@ -74,7 +76,8 @@ data class OverviewState(
     val shared: SharedBalanceSummary,
     val nudge: Nudge?,
     val recent: List<RecentTxn>,
-    val profileName: String = ""
+    val profileName: String = "",
+    val names: TxnNames = TxnNames()
 )
 
 private const val RECENT_COUNT = 5
@@ -83,7 +86,7 @@ private const val RECENT_COUNT = 5
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     settings: SettingsRepository,
-    transactions: TransactionRepo,
+    private val transactions: TransactionRepo,
     observeNetPosition: ObserveNetPosition,
     observeSharedBalances: ObserveSharedBalances,
     observeCumulativeSpend: ObserveCumulativeSpend,
@@ -98,12 +101,17 @@ class HomeViewModel @Inject constructor(
 
     private val recent = combine(transactions.observeAllActive(), observeNames()) { all, names ->
         // Fold before counting, so a split counts as one of the five.
-        TxnItems.of(all, names).take(RECENT_COUNT).map { RecentTxn(it, it.txn.transactedAt.toLocalDate()) }
+        names to TxnItems.of(all, names).take(RECENT_COUNT).map { RecentTxn(it, it.txn.transactedAt.toLocalDate()) }
     }
 
     /** Null until the first read, so the screen never shows a false zero. */
     val state: StateFlow<OverviewState?> =
         combine(observeNetPosition(), spend, observeSharedBalances(), recent, settings.settings) { net, month, shared, rows, preferences ->
-            OverviewState(today, net, month, shared, oldestNudge(shared, today), rows, preferences.profileName)
+            OverviewState(today, net, month, shared, oldestNudge(shared, today), rows.second, preferences.profileName, rows.first)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Permanent. A split goes with all of its shares. */
+    fun delete(item: TxnItem) {
+        viewModelScope.launch { transactions.deleteAll(listOf(item.txn) + item.shares) }
+    }
 }

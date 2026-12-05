@@ -24,8 +24,11 @@ Needs JDK 21 and the Android SDK (platform 36.1). Android 12 or newer to run.
 Debug builds add **Settings > Debug > Add random test data**. It is not compiled into release builds.
 
 ### Versions
-`version.properties` holds `major` and `minor`. Every APK or bundle build adds one to `minor`;
-commit the file when it changes. Pass `-PkeepVersion` to build the number already there.
+The version is `major.minor.build`, for example 2.1.7, kept in `version.properties`.
+
+- `major` and `minor` name the release. Raise them by hand when you publish one: 2.1, 2.2, 2.3.
+- `build` goes up by one with every APK or bundle build and never starts over. Commit the file when it
+  changes. Pass `-PkeepVersion` to build the number already there.
 
 ### Release signing
 Create a key once, and keep it and its passwords safe: an app update must be signed with the same key.

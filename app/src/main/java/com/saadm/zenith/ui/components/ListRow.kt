@@ -1,9 +1,9 @@
 package com.saadm.zenith.ui.components
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,7 +58,9 @@ fun ListRow(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     trailingCaption: String? = null,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    titleLines: Int = 2
 ) {
     val colors = zenithColors()
     val large = LocalDensity.current.fontScale >= 1.5f
@@ -66,7 +68,12 @@ fun ListRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.semantics(mergeDescendants = true) {})
+            .then(if (onClick != null) Modifier.combinedClickable(
+                role = Role.Button,
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = onLongClick?.let { "Details" }
+            ) else Modifier.semantics(mergeDescendants = true) {})
             .padding(vertical = ZenithSpacing.space2),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space3)
@@ -77,7 +84,7 @@ fun ListRow(
                 text = title,
                 style = ZenithType.bodyStrong,
                 color = colors.ink,
-                maxLines = if (large) Int.MAX_VALUE else 2,
+                maxLines = if (large) Int.MAX_VALUE else titleLines,
                 overflow = TextOverflow.Ellipsis
             )
             if (subtitle != null) {

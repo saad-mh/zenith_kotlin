@@ -46,18 +46,19 @@ fun MonthSwitcher(
         verticalAlignment = Alignment.CenterVertically
     ) {
         StepButton(icon = Lu.lucide_ic_chevron_left, description = "Previous month", onClick = onPrevious)
-        Text(
-            text = label,
-            style = ZenithType.bodyStrong,
-            color = colors.ink,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .then(
-                    if (onLabelClick == null) Modifier
-                    else Modifier.clickable(onClickLabel = "Choose month", role = Role.Button, onClick = onLabelClick)
-                )
-                .padding(horizontal = ZenithSpacing.space2, vertical = ZenithSpacing.space3)
-        )
+        Changing(label, Modifier.weight(1f, fill = false), Alignment.Center) { shown ->
+            Text(
+                text = shown,
+                style = ZenithType.bodyStrong,
+                color = colors.ink,
+                modifier = Modifier
+                    .then(
+                        if (onLabelClick == null) Modifier
+                        else Modifier.clickable(onClickLabel = "Choose month", role = Role.Button, onClick = onLabelClick)
+                    )
+                    .padding(horizontal = ZenithSpacing.space2, vertical = ZenithSpacing.space3)
+            )
+        }
         StepButton(
             icon = Lu.lucide_ic_chevron_right,
             description = "Next month",

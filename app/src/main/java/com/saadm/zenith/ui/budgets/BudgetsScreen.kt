@@ -1,5 +1,6 @@
 package com.saadm.zenith.ui.budgets
 
+import com.saadm.zenith.ui.components.rememberHaptics
 import com.saadm.zenith.ui.components.charts.Gauge
 import com.saadm.zenith.ui.components.Lu
 import com.saadm.zenith.ui.components.categoryIcon
@@ -13,8 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import com.saadm.zenith.ui.components.TotalAmount
-import android.view.HapticFeedbackConstants
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -79,7 +78,7 @@ fun BudgetsScreen(onBack: () -> Unit, viewModel: BudgetsViewModel = hiltViewMode
     val state by viewModel.state.collectAsState()
     var editing by remember { mutableStateOf<Editing?>(null) }
     var pickingMonth by rememberSaveable { mutableStateOf(false) }
-    val view = LocalView.current
+    val haptics = rememberHaptics()
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Budgets", onBack) {
@@ -122,7 +121,7 @@ fun BudgetsScreen(onBack: () -> Unit, viewModel: BudgetsViewModel = hiltViewMode
             },
             names = loaded.names,
             onSave = { categoryId, limit ->
-                viewModel.save(categoryId, limit) { view.performHapticFeedback(HapticFeedbackConstants.CONFIRM) }
+                viewModel.save(categoryId, limit) { haptics.click() }
                 editing = null
             },
             onRemove = { categoryId ->

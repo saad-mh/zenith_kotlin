@@ -62,7 +62,8 @@ fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
     val navController = rememberNavController()
     val spec = tween<IntOffset>(transitionDurationMillis)
     val fadeSpec = tween<Float>(transitionDurationMillis)
-    val fades = transitionStyle == TransitionStyle.FadeSlide
+    val fades = transitionStyle.fades
+    val slides = transitionStyle.slides
 
     fun push(route: String) = navController.navigate(route) { launchSingleTop = true }
     // Ignored while a screen is still moving, so a double tap cannot pop two screens.
@@ -73,11 +74,15 @@ fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
     }
     val pushes = Pushes(
         add = { push(Destination.ADD_ROUTE) },
-        transactions = { push(Destination.Transactions.route) },
+        transactions = { push(Destination.transactionsRoute(0)) },
+        monthTransactions = { back -> push(Destination.transactionsRoute(back)) },
         payees = { push(Destination.Payees.route) },
+        payee = { id -> push(Destination.payeeDetailsRoute(id)) },
         budgets = { push(Destination.Budgets.route) },
         categories = { push(Destination.Categories.route) },
-        settingsPage = { page -> push(Destination.settingsRoute(page.name)) }
+        settingsPage = { page -> push(Destination.settingsRoute(page.name)) },
+        edit = { id -> push(Destination.editRoute(id)) },
+        repeat = { id -> push(Destination.repeatRoute(id)) }
     )
 
     NavHost(
@@ -85,16 +90,16 @@ fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
         startDestination = Destination.Tabs.route,
         modifier = Modifier.fillMaxSize().background(zenithColors().surface),
         enterTransition = {
-            slideIntoContainer(SlideDirection.Left, spec) + if (fades) fadeIn(fadeSpec) else EnterTransition.None
+            (if (slides) slideIntoContainer(SlideDirection.Left, spec) else EnterTransition.None) + if (fades) fadeIn(fadeSpec) else EnterTransition.None
         },
         exitTransition = {
-            slideOutOfContainer(SlideDirection.Left, spec) + if (fades) fadeOut(fadeSpec) else ExitTransition.None
+            (if (slides) slideOutOfContainer(SlideDirection.Left, spec) else ExitTransition.None) + if (fades) fadeOut(fadeSpec) else ExitTransition.None
         },
         popEnterTransition = {
-            slideIntoContainer(SlideDirection.Right, spec) + if (fades) fadeIn(fadeSpec) else EnterTransition.None
+            (if (slides) slideIntoContainer(SlideDirection.Right, spec) else EnterTransition.None) + if (fades) fadeIn(fadeSpec) else EnterTransition.None
         },
         popExitTransition = {
-            slideOutOfContainer(SlideDirection.Right, spec) + if (fades) fadeOut(fadeSpec) else ExitTransition.None
+            (if (slides) slideOutOfContainer(SlideDirection.Right, spec) else ExitTransition.None) + if (fades) fadeOut(fadeSpec) else ExitTransition.None
         },
         sizeTransform = null
     ) {
@@ -105,13 +110,17 @@ fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
             Page { SettingsPageScreen(page, onBack = back) }
         }
         composable(Destination.Budgets.route) { Page { BudgetsScreen(onBack = back) } }
-        composable(Destination.Transactions.route) {
+        composable(
+            route = Destination.Transactions.route,
+            arguments = listOf(navArgument(MONTHS_BACK_ARG) { type = NavType.IntType; defaultValue = 0 })
+        ) { entry ->
             Page {
                 TransactionsScreen(
+                    monthsBack = entry.arguments?.getInt(MONTHS_BACK_ARG) ?: 0,
                     onBack = back,
                     onAdd = pushes.add,
-                    onEdit = { id -> push(Destination.editRoute(id)) },
-                    onRepeat = { id -> push(Destination.repeatRoute(id)) }
+                    onEdit = pushes.edit,
+                    onRepeat = pushes.repeat
                 )
             }
         }
@@ -145,7 +154,11 @@ fun ZenithApp(transitionDurationMillis: Int, transitionStyle: TransitionStyle) {
                 navArgument(REPEAT_ARG) { type = NavType.BoolType; defaultValue = false }
             )
         ) {
-            AddTransactionFlow(onDismissRequest = { navController.popBackStack() })
+            AddTransactionFlow(
+                onDismissRequest = { navController.popBackStack() },
+                transitionDurationMillis = transitionDurationMillis,
+                transitionStyle = transitionStyle
+            )
         }
     }
 }

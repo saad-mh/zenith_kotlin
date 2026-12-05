@@ -1,5 +1,12 @@
 package com.saadm.zenith.ui.insights
 
+import com.saadm.zenith.data.entity.TransactionEntity
+import kotlinx.coroutines.launch
+import com.saadm.zenith.ui.transactions.groupByDay
+import com.saadm.zenith.ui.transactions.TxnQuery
+import com.saadm.zenith.ui.transactions.TxnDay
+import com.saadm.zenith.domain.transaction.TxnItems
+import com.saadm.zenith.domain.transaction.TxnItem
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.saadm.zenith.data.entity.TxnType
@@ -29,7 +36,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
@@ -53,6 +59,19 @@ fun worstBudgets(lines: List<BudgetLine>): List<BudgetLine> = lines
     .sortedByDescending { it.spent.toDouble() / it.limit }
     .take(2)
 
+/** Someone and how many entries involve them. */
+data class FrequentPerson(val id: Long, val name: String, val entries: Int)
+
+/** The three people in the most entries, ties going to whoever came up latest. [names] holds who still exists. */
+fun topPeople(all: List<TransactionEntity>, names: Map<Long, String>): List<FrequentPerson> = all
+    .filter { it.payeeId in names }
+    .groupBy { it.payeeId!! }
+    .entries
+    .sortedWith(compareByDescending<Map.Entry<Long, List<TransactionEntity>>> { it.value.size }
+        .thenByDescending { entry -> entry.value.maxOf { it.transactedAt } })
+    .take(3)
+    .map { (id, rows) -> FrequentPerson(id, names.getValue(id), rows.size) }
+
 data class InsightsState(
     val today: LocalDate,
     val period: MonthPeriod,
@@ -63,7 +82,13 @@ data class InsightsState(
     val categories: List<Pair<String, Long>>,
     val shared: SharedBalanceSummary,
     val names: TxnNames,
-    val history: History = History(0, null)
+    val history: History = History(0, null),
+    /** Every entry of the shown month, newest day first. */
+    val days: List<TxnDay> = emptyList(),
+    /** Over all time, not just the shown month. */
+    val people: List<FrequentPerson> = emptyList(),
+    /** How many months before the current one [period] is. */
+    val monthsBack: Int = 0
 ) {
     /** Share of income not spent, or null with no income to compare against. */
     val keptPercent: Int?
@@ -79,7 +104,7 @@ class InsightsViewModel @Inject constructor(
     observeTrend: ObserveSixMonthTrend,
     observeByCategory: ObserveSpendByCategory,
     observeShared: ObserveSharedBalances,
-    transactions: TransactionRepo,
+    private val transactions: TransactionRepo,
     observeNames: ObserveTxnNames
 ) : ViewModel() {
 
@@ -97,11 +122,8 @@ class InsightsViewModel @Inject constructor(
                 observeByCategory(period),
                 ::Month
             )
-            val history = transactions.observeAllActive().map { all ->
+            combine(month, observeShared(), observeNames(), transactions.observeAllActive()) { m, shared, names, all ->
                 val money = all.filter { it.type == TxnType.INCOME || it.type == TxnType.EXPENSE }
-                History(money.size, money.minOfOrNull { it.transactedAt }?.toLocalDate())
-            }
-            combine(month, observeShared(), observeNames(), history) { m, shared, names, recorded ->
                 InsightsState(
                     today = today,
                     period = period,
@@ -112,7 +134,10 @@ class InsightsViewModel @Inject constructor(
                     categories = topCategories(m.byCategory, names.categories),
                     shared = shared,
                     names = names,
-                    history = recorded
+                    history = History(money.size, money.minOfOrNull { it.transactedAt }?.toLocalDate()),
+                    days = groupByDay(TxnItems.of(all, names), period, TxnQuery(), null),
+                    people = topPeople(all, names.payees),
+                    monthsBack = back
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -120,6 +145,11 @@ class InsightsViewModel @Inject constructor(
     fun previousMonth() = monthsBack.update { it + 1 }
 
     fun nextMonth() = monthsBack.update { (it - 1).coerceAtLeast(0) }
+
+    /** Permanent. A split goes with all of its shares. */
+    fun delete(item: TxnItem) {
+        viewModelScope.launch { transactions.deleteAll(listOf(item.txn) + item.shares) }
+    }
 
     private data class Month(
         val summary: MonthSummary,

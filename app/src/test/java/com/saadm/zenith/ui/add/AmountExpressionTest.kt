@@ -35,6 +35,19 @@ class AmountExpressionTest {
     }
 
     @Test
+    fun multipliesAndDividesFirstAndRoundsToPaise() {
+        assertEquals(1_400L, evaluate("2+3*4"))
+        assertEquals(3_333L, evaluate("100/3"))
+        assertEquals(10_000L, evaluate("100/3*3"))
+        assertNull(evaluate("5/0"))
+        assertEquals("Can't divide by zero", amountProblem("5/0"))
+        assertEquals(1_000L, evaluate("5/0.5"))
+        assertEquals("That total is too large", amountProblem("999999999*999999999"))
+        assertEquals("6*", typed("6/*"))
+        assertEquals("6 × 2 ÷ 3", displayAmount("6*2/3"))
+    }
+
+    @Test
     fun showsGroupingAndTrueMinus() {
         assertEquals("1,07,070 + 5 − 1.50", displayAmount("107070+5-1.50"))
         assertEquals("2,450 +", displayAmount("2450+"))

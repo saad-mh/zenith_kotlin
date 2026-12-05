@@ -1,5 +1,24 @@
 package com.saadm.zenith.ui.insights
 
+import com.saadm.zenith.data.entity.TxnType
+import com.saadm.zenith.data.entity.TransactionEntity
+import com.saadm.zenith.domain.transaction.TxnItems
+import com.saadm.zenith.domain.transaction.TxnItem
+import com.saadm.zenith.ui.transactions.TxnDay
+import com.saadm.zenith.ui.transactions.CardFooter
+import com.saadm.zenith.ui.transactions.TxnCardRows
+import com.saadm.zenith.ui.components.CardHeader
+import com.saadm.zenith.ui.components.TotalAmount
+import com.saadm.zenith.ui.components.Changing
+import com.saadm.zenith.ui.components.AvatarSize
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.clickable
+import com.saadm.zenith.ui.transactions.rememberTxnSheetState
+import com.saadm.zenith.ui.transactions.TxnSheets
+import androidx.compose.runtime.key
+import androidx.compose.foundation.lazy.items
 import com.saadm.zenith.ui.components.Lu
 import com.saadm.zenith.ui.common.LocalBottomBarInset
 import androidx.compose.ui.unit.dp
@@ -11,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
-import com.saadm.zenith.ui.components.TotalAmount
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -70,6 +88,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 private const val OLDEST_SHOWN = 3
+private const val LATEST_SHOWN = 5
 
 @Composable
 fun InsightsScreen(
@@ -77,9 +96,15 @@ fun InsightsScreen(
     onOpenPayees: () -> Unit = {},
     onOpenCategories: () -> Unit = {},
     onAdd: () -> Unit = {},
+    /** Takes how many months back the shown month is. */
+    onOpenTransactions: (Int) -> Unit = {},
+    onEdit: (Long) -> Unit = {},
+    onRepeat: (Long) -> Unit = {},
+    onOpenPayee: (Long) -> Unit = {},
     viewModel: InsightsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val sheets = rememberTxnSheetState()
     Column(Modifier.fillMaxSize()) {
         // Outside the scroll, so the title and month switcher stay put.
         Header(state, viewModel::previousMonth, viewModel::nextMonth)
@@ -90,15 +115,23 @@ fun InsightsScreen(
         state?.takeIf { !it.history.enough }?.let {
             NotEnoughHistory(it.history, it.summary.expense, onAdd, scroll)
         }
-        state?.takeIf { it.history.enough }?.let {
+        state?.takeIf { it.history.enough }?.let { loaded ->
             InsightsContent(
-                state = it,
+                state = loaded,
                 onOpenBudgets = onOpenBudgets,
                 onOpenPayees = onOpenPayees,
                 onOpenCategories = onOpenCategories,
-                modifier = scroll
+                modifier = scroll,
+                onOpenPayee = onOpenPayee,
+                onOpenTransactions = { onOpenTransactions(loaded.monthsBack) },
+                onOpen = { sheets.open(it, onEdit) },
+                onDetails = { sheets.detailsId = it },
+                onDelete = { sheets.deleteId = it }
             )
         }
+    }
+    state?.let { loaded ->
+        TxnSheets(sheets, loaded.days.flatMap { it.items }, loaded.names, loaded.today, onEdit, onRepeat, viewModel::delete)
     }
 }
 
@@ -134,7 +167,12 @@ private fun InsightsContent(
     onOpenBudgets: () -> Unit,
     onOpenPayees: () -> Unit,
     onOpenCategories: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenPayee: (Long) -> Unit = {},
+    onOpenTransactions: () -> Unit = {},
+    onOpen: (TxnItem) -> Unit = {},
+    onDetails: (Long) -> Unit = {},
+    onDelete: (Long) -> Unit = {}
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
         CashFlow(state)
@@ -142,10 +180,72 @@ private fun InsightsContent(
         WhereItWentCard(state)
         BudgetHealthCard(state, onOpenBudgets)
         SharedMoneyCard(state.shared, state.today, onOpenPayees)
+        PeopleCard(state.people, onOpenPayees, onOpenPayee)
+        LatestCard(state, onOpenTransactions, onOpen, onDetails, onDelete)
         ZenithCard {
             LinkRow("Budgets", Lu.lucide_ic_target, onOpenBudgets)
-            LinkRow("People", Lu.lucide_ic_users, onOpenPayees)
             LinkRow("Categories", Lu.lucide_ic_tag, onOpenCategories)
+        }
+    }
+}
+
+/** The three people who come up most. A face opens that person; anywhere else opens everyone. */
+@Composable
+private fun PeopleCard(people: List<FrequentPerson>, onOpenPayees: () -> Unit, onOpenPayee: (Long) -> Unit) {
+    val colors = zenithColors()
+    ZenithCard(onClick = onOpenPayees) {
+        CardHeader("People")
+        if (people.isEmpty()) {
+            Text("No one in your entries yet.", style = ZenithType.body, color = colors.inkMuted)
+            return@ZenithCard
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
+            people.forEach { person ->
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable(role = Role.Button) { onOpenPayee(person.id) }
+                        .padding(vertical = ZenithSpacing.space2),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space1)
+                ) {
+                    Avatar(person.name, Modifier.clearAndSetSemantics {}, AvatarSize.XLarge)
+                    Text(person.name, style = ZenithType.body, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (person.entries == 1) "1 entry" else "${person.entries} entries",
+                        style = ZenithType.caption,
+                        color = colors.inkMuted
+                    )
+                }
+            }
+            // Fewer than three keep the same width each, from the left.
+            repeat(3 - people.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** The month's latest few entries. A row works as it does anywhere; the rest of the card opens the whole month. */
+@Composable
+private fun LatestCard(
+    state: InsightsState,
+    onOpenAll: () -> Unit,
+    onOpen: (TxnItem) -> Unit,
+    onDetails: (Long) -> Unit,
+    onDelete: (Long) -> Unit
+) {
+    val all = state.days.flatMap { it.items }
+    ZenithCard(onClick = onOpenAll) {
+        CardHeader("Transactions")
+        Changing(state.period to all, key = { it.first }) { (_, entries) ->
+            Column(Modifier.fillMaxWidth()) {
+                if (entries.isEmpty()) {
+                    Text("Nothing recorded in this month.", style = ZenithType.body, color = zenithColors().inkMuted)
+                } else {
+                    TxnCardRows(entries.take(LATEST_SHOWN), state.today, onOpen, onDetails, onDelete)
+                    CardFooter(if (entries.size == 1) "Open transactions" else "All ${entries.size} transactions")
+                }
+            }
         }
     }
 }
@@ -173,17 +273,17 @@ private fun CashFlow(state: InsightsState) {
     // Net on the left, spend per day on the right; they wrap at large font sizes.
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Column {
-            Text(range.uppercase(), style = ZenithType.caption, color = colors.inkMuted)
+            Changing(range.uppercase()) { Text(it, style = ZenithType.caption, color = colors.inkMuted) }
             TotalAmount(summary.net, signed = true)
         }
         Column(horizontalAlignment = Alignment.End) {
             Text("SPENT/DAY", style = ZenithType.caption, color = colors.inkMuted)
-            AmountText(summary.expense / days / 100 * 100, style = ZenithType.display)
+            TotalAmount(summary.expense / days / 100 * 100, align = Alignment.TopEnd)
         }
     }
     state.keptPercent?.let { kept ->
         val words = if (kept >= 0) "Kept $kept% of income" else "Spent ${-kept}% more than income"
-        Text(words, style = ZenithType.caption, color = colors.inkMuted)
+        Changing(words) { Text(it, style = ZenithType.caption, color = colors.inkMuted) }
     }
     FlowRow(
         Modifier.fillMaxWidth(),
@@ -216,7 +316,7 @@ private fun FlowTile(label: String, amount: Long, icon: Int, tint: Color, modifi
         }
         Column {
             Text(label, style = ZenithType.caption, color = colors.inkMuted)
-            AmountText(amount)
+            TotalAmount(amount, style = ZenithType.numeric)
         }
     }
 }
@@ -224,20 +324,23 @@ private fun FlowTile(label: String, amount: Long, icon: Int, tint: Color, modifi
 @Composable
 private fun BudgetHealthCard(state: InsightsState, onOpenBudgets: () -> Unit) {
     val colors = zenithColors()
-    val budgets = state.budgets
-    val worst = worstBudgets(budgets.categories)
-    val onTrack = budgets.categories.count { it.status == BudgetStatus.ON_TRACK }
-    ZenithCard {
-        SectionHeader("Budget health", actionLabel = "All budgets", onAction = onOpenBudgets)
-        if (budgets.categories.isEmpty()) {
-            Text("No budgets for this month.", style = ZenithType.body, color = colors.inkMuted)
-        } else {
-            worst.forEach { line ->
-                BudgetLineRow(state.names.categories[line.categoryId] ?: "Uncategorized", line, budgets.pace)
-            }
-            if (onTrack > 0) {
-                val more = if (worst.isEmpty()) "" else "more "
-                Text("$onTrack ${more}on track", style = ZenithType.body, color = colors.ink)
+    ZenithCard(onClick = onOpenBudgets) {
+        CardHeader("Budget health")
+        Changing(state.budgets) { budgets ->
+            val worst = worstBudgets(budgets.categories)
+            val onTrack = budgets.categories.count { it.status == BudgetStatus.ON_TRACK }
+            Column(Modifier.fillMaxWidth()) {
+                if (budgets.categories.isEmpty()) {
+                    Text("No budgets for this month.", style = ZenithType.body, color = colors.inkMuted)
+                } else {
+                    worst.forEach { line ->
+                        BudgetLineRow(state.names.categories[line.categoryId] ?: "Uncategorized", line, budgets.pace)
+                    }
+                    if (onTrack > 0) {
+                        val more = if (worst.isEmpty()) "" else "more "
+                        Text("$onTrack ${more}on track", style = ZenithType.body, color = colors.ink)
+                    }
+                }
             }
         }
     }
@@ -254,18 +357,16 @@ private fun TrendCard(state: InsightsState) {
     val difference = figure - trend.fiveMonthAverage
     ZenithCard {
         SectionHeader("Spending trend")
-        Text(
-            if (projection != null) "On pace for ~${MoneyFormatter.format(projection).text} this month"
-            else "${MoneyFormatter.format(spent).text} in ${state.period.startDate.monthName()}",
-            style = ZenithType.bodyStrong,
-            color = colors.ink
-        )
-        Text(
-            "${MoneyFormatter.format(abs(difference)).text} ${if (difference >= 0) "above" else "below"} " +
-                "your 5-month average",
-            style = ZenithType.caption,
-            color = colors.inkMuted
-        )
+        val headline = if (projection != null) "On pace for ~${MoneyFormatter.format(projection).text} this month"
+        else "${MoneyFormatter.format(spent).text} in ${state.period.startDate.monthName()}"
+        val against = "${MoneyFormatter.format(abs(difference)).text} ${if (difference >= 0) "above" else "below"} " +
+            "your 5-month average"
+        Changing(headline to against) { (first, second) ->
+            Column {
+                Text(first, style = ZenithType.bodyStrong, color = colors.ink)
+                Text(second, style = ZenithType.caption, color = colors.inkMuted)
+            }
+        }
         MonthlyBars(
             bars = trend.months.map { MonthBar(it.period.startDate.shortMonthName(), it.expense) },
             average = trend.fiveMonthAverage,
@@ -291,8 +392,8 @@ private fun WhereItWentCard(state: InsightsState) {
 @Composable
 private fun SharedMoneyCard(shared: SharedBalanceSummary, today: LocalDate, onOpenPayees: () -> Unit) {
     val colors = zenithColors()
-    ZenithCard {
-        SectionHeader("Shared money", actionLabel = "Open", onAction = onOpenPayees)
+    ZenithCard(onClick = onOpenPayees) {
+        CardHeader("Shared money")
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
             Column(Modifier.weight(1f)) {
                 Text("Owed to you", style = ZenithType.caption, color = colors.inkMuted)
@@ -352,7 +453,22 @@ internal fun InsightsPreview() {
             685_000, 212_000, 473_000, 4, 2, listOf(PayeeBalanceLine(1, "Kabir", 320_000, 0))
         ),
         names = TxnNames(categories = mapOf(1L to "Food")),
-        history = History(40, today.minusMonths(6))
+        history = History(40, today.minusMonths(6)),
+        days = listOf(
+            TxnDay(
+                today, -42_000,
+                TxnItems.of(
+                    listOf(
+                        TransactionEntity(
+                            id = 1, amount = 42_000, type = TxnType.EXPENSE, transactedAt = 1_792_400_000_000, createdAt = 0,
+                            updatedAt = 0, categoryId = 1, payeeId = null, accountId = null, note = "Third Wave Coffee", receiptUri = null
+                        )
+                    ),
+                    TxnNames(mapOf(1L to "Food"))
+                )
+            )
+        ),
+        people = listOf(FrequentPerson(1, "Kabir", 12), FrequentPerson(2, "Dev", 7), FrequentPerson(3, "Meera", 4))
     )
     PalettePreview { InsightsContent(state, {}, {}, {}) }
 }

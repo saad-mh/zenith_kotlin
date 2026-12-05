@@ -1,5 +1,10 @@
 package com.saadm.zenith.ui.home
 
+import com.saadm.zenith.ui.transactions.TxnCardRows
+import com.saadm.zenith.ui.components.CardHeader
+import com.saadm.zenith.ui.transactions.rememberTxnSheetState
+import com.saadm.zenith.ui.transactions.TxnSheets
+import com.saadm.zenith.domain.transaction.TxnItem
 import com.saadm.zenith.ui.components.charts.chart
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.PathEffect
@@ -7,7 +12,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.Canvas
 import com.saadm.zenith.ui.common.LocalBottomBarInset
-import com.saadm.zenith.ui.components.DayHeader
 import com.saadm.zenith.ui.components.Lu
 import androidx.compose.ui.res.painterResource
 import com.saadm.zenith.ui.components.TotalAmount
@@ -48,7 +52,6 @@ import com.saadm.zenith.domain.payee.PayeeReminder
 import com.saadm.zenith.domain.payee.SharedBalanceSummary
 import com.saadm.zenith.domain.transaction.TxnItems
 import com.saadm.zenith.domain.transaction.TxnNames
-import com.saadm.zenith.domain.transaction.dayLabel
 import com.saadm.zenith.ui.common.PalettePreview
 import com.saadm.zenith.ui.common.monthName
 import com.saadm.zenith.ui.common.shareText
@@ -58,8 +61,6 @@ import com.saadm.zenith.ui.components.AmountTone
 import com.saadm.zenith.ui.components.Avatar
 import com.saadm.zenith.ui.components.ListRow
 import com.saadm.zenith.ui.components.SecondaryButton
-import com.saadm.zenith.ui.components.SectionHeader
-import com.saadm.zenith.ui.components.TxnItemRow
 import com.saadm.zenith.ui.components.ZenithCard
 import com.saadm.zenith.ui.components.charts.CumulativeLine
 import com.saadm.zenith.ui.theme.ZenithSpacing
@@ -74,9 +75,12 @@ fun HomeScreen(
     onOpenTransactions: () -> Unit = {},
     onOpenPayees: () -> Unit = {},
     onAdd: () -> Unit = {},
+    onEdit: (Long) -> Unit = {},
+    onRepeat: (Long) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val sheets = rememberTxnSheetState()
     val context = LocalContext.current
     OverviewContent(
         state = state,
@@ -84,6 +88,9 @@ fun HomeScreen(
         onOpenTransactions = onOpenTransactions,
         onOpenPayees = onOpenPayees,
         onAdd = onAdd,
+        onOpen = { sheets.open(it, onEdit) },
+        onDetails = { sheets.detailsId = it },
+        onDelete = { sheets.deleteId = it },
         onRemind = { line -> PayeeReminder.textFor(line.name, line.net)?.let(context::shareText) },
         modifier = Modifier
             .fillMaxSize()
@@ -91,6 +98,9 @@ fun HomeScreen(
             .padding(ZenithSpacing.space4)
             .padding(bottom = LocalBottomBarInset.current)
     )
+    state?.let { loaded ->
+        TxnSheets(sheets, loaded.recent.map { it.item }, loaded.names, loaded.today, onEdit, onRepeat, viewModel::delete)
+    }
 }
 
 @Composable
@@ -101,7 +111,10 @@ private fun OverviewContent(
     onOpenPayees: () -> Unit,
     onRemind: (PayeeBalanceLine) -> Unit,
     modifier: Modifier = Modifier,
-    onAdd: () -> Unit = {}
+    onAdd: () -> Unit = {},
+    onOpen: (TxnItem) -> Unit = {},
+    onDetails: (Long) -> Unit = {},
+    onDelete: (Long) -> Unit = {}
 ) {
     val colors = zenithColors()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
@@ -136,10 +149,9 @@ private fun OverviewContent(
         SpendCard(state.spend)
         FriendsCard(state.shared, state.nudge, onOpenPayees, onRemind)
 
-        SectionHeader("Recent", actionLabel = "See all", onAction = onOpenTransactions)
-        state.recent.groupBy { it.date }.forEach { (date, entries) ->
-            DayHeader(dayLabel(date, state.today), null)
-            entries.forEach { TxnItemRow(it.item) }
+        ZenithCard(onClick = onOpenTransactions) {
+            CardHeader("Recent")
+            TxnCardRows(state.recent.map { it.item }, state.today, onOpen, onDetails, onDelete)
         }
     }
 }
@@ -205,8 +217,8 @@ private fun FriendsCard(
     onRemind: (PayeeBalanceLine) -> Unit
 ) {
     val colors = zenithColors()
-    ZenithCard {
-        SectionHeader("Between friends", actionLabel = "Open", onAction = onOpenPayees)
+    ZenithCard(onClick = onOpenPayees) {
+        CardHeader("Between friends")
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ZenithSpacing.space2)) {
             Column(Modifier.weight(1f)) {
                 Text("Owed to you · ${people(shared.peopleOwingYou)}", style = ZenithType.caption, color = colors.inkMuted)

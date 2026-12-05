@@ -17,19 +17,21 @@ import com.saadm.zenith.ui.theme.zenithColors
 fun ZenithTextField(
     value: String,
     onValueChange: (String) -> Unit,
-    label: String,
+    label: String?,
     modifier: Modifier = Modifier.fillMaxWidth(),
     prefix: String? = null,
     error: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    visualTransformation: VisualTransformation = VisualTransformation.None
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    placeholder: String? = null
 ) {
     val colors = zenithColors()
     TextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
-        label = { Text(label) },
+        label = label?.let { { Text(it) } },
+        placeholder = placeholder?.let { { Text(it, color = colors.inkMuted) } },
         prefix = prefix?.let { { Text(it) } },
         singleLine = true,
         isError = error != null,

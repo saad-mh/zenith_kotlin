@@ -45,10 +45,14 @@ private val pillTabs = listOf(
 class Pushes(
     val add: () -> Unit,
     val transactions: () -> Unit,
+    val monthTransactions: (Int) -> Unit,
     val payees: () -> Unit,
+    val payee: (Long) -> Unit,
     val budgets: () -> Unit,
     val categories: () -> Unit,
-    val settingsPage: (SettingsPage) -> Unit
+    val settingsPage: (SettingsPage) -> Unit,
+    val edit: (Long) -> Unit,
+    val repeat: (Long) -> Unit
 )
 
 private fun tabIndex(entry: NavBackStackEntry): Int =
@@ -70,12 +74,13 @@ fun TabsPage(pushes: Pushes, transitionDurationMillis: Int, transitionStyle: Tra
     val current = entry?.destination?.route ?: Destination.Overview.route
     val select: (String) -> Unit = { route -> tabs.navigate(route) { launchSingleTop = true } }
     val spec = tween<androidx.compose.ui.unit.IntOffset>(transitionDurationMillis)
-    val fades = transitionStyle == TransitionStyle.FadeSlide
+    val fades = transitionStyle.fades
+    val slides = transitionStyle.slides
     val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-        slideIntoContainer(towards(), spec) + if (fades) fadeIn(tween(transitionDurationMillis)) else EnterTransition.None
+        (if (slides) slideIntoContainer(towards(), spec) else EnterTransition.None) + if (fades) fadeIn(tween(transitionDurationMillis)) else EnterTransition.None
     }
     val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-        slideOutOfContainer(towards(), spec) + if (fades) fadeOut(tween(transitionDurationMillis)) else ExitTransition.None
+        (if (slides) slideOutOfContainer(towards(), spec) else ExitTransition.None) + if (fades) fadeOut(tween(transitionDurationMillis)) else ExitTransition.None
     }
 
     Scaffold(
@@ -107,7 +112,9 @@ fun TabsPage(pushes: Pushes, transitionDurationMillis: Int, transitionStyle: Tra
                         onOpenSettings = { select(Destination.Settings.route) },
                         onOpenTransactions = pushes.transactions,
                         onOpenPayees = pushes.payees,
-                        onAdd = pushes.add
+                        onAdd = pushes.add,
+                        onEdit = pushes.edit,
+                        onRepeat = pushes.repeat
                     )
                 }
                 composable(Destination.Insights.route) {
@@ -115,7 +122,11 @@ fun TabsPage(pushes: Pushes, transitionDurationMillis: Int, transitionStyle: Tra
                         onOpenBudgets = pushes.budgets,
                         onOpenPayees = pushes.payees,
                         onOpenCategories = pushes.categories,
-                        onAdd = pushes.add
+                        onAdd = pushes.add,
+                        onOpenTransactions = pushes.monthTransactions,
+                        onEdit = pushes.edit,
+                        onRepeat = pushes.repeat,
+                        onOpenPayee = pushes.payee
                     )
                 }
                 composable(Destination.Settings.route) {

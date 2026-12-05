@@ -1,9 +1,9 @@
 package com.saadm.zenith.ui.settings
 
+import com.saadm.zenith.ui.components.rememberHaptics
 import com.saadm.zenith.domain.transaction.preferredCategory
 import com.saadm.zenith.domain.transaction.LAST_USED_CATEGORY
 import com.saadm.zenith.data.entity.TxnType
-import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -65,7 +64,7 @@ import com.saadm.zenith.ui.theme.zenithColors
 /** The screens under Settings. */
 enum class SettingsPage(val title: String) {
     Appearance("Appearance"),
-    Animation("Screen animation"),
+    Animation("Animation"),
     MonthStart("Month starts on"),
     WeekStarts("Week starts on"),
     Split("Default split"),
@@ -121,14 +120,13 @@ fun SettingsPageScreen(page: SettingsPage, onBack: () -> Unit, viewModel: Settin
                     Choices("Colour", ZenithPalette.entries, preferences.palette, { it.name }, viewModel::setPalette)
                 }
                 SettingsPage.Animation -> {
-                    Choices("Style", TransitionStyle.entries, preferences.transitionStyle, { it.label }, viewModel::setTransitionStyle)
-                    Choices(
-                        "Speed",
-                        TransitionDurationOptions,
-                        normalizeTransitionDurationMillis(preferences.transitionDurationMillis),
-                        { "$it ms" },
-                        viewModel::setTransitionDuration
-                    )
+                    val speed = normalizeTransitionDurationMillis(preferences.transitionDurationMillis)
+                    Choices("Speed", TransitionDurationOptions, speed, ::durationLabel, viewModel::setTransitionDuration)
+                    if (speed == NO_ANIMATION_MILLIS) {
+                        Hint("Everything changes at once.")
+                    } else {
+                        Choices("Screen style", TransitionStyle.entries, preferences.transitionStyle, { it.label }, viewModel::setTransitionStyle)
+                    }
                 }
                 SettingsPage.MonthStart -> {
                     DayGrid(preferences.monthStartDay, viewModel::setMonthStartDay)
@@ -180,12 +178,12 @@ private fun <T> Choices(title: String?, options: List<T>, selected: T, label: (T
 @Composable
 private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
     val colors = zenithColors()
-    val view = LocalView.current
+    val haptics = rememberHaptics()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .selectable(selected = selected, role = Role.RadioButton) {
-                if (!selected) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                if (!selected) haptics.tick()
                 onClick()
             }
             .defaultMinSize(minHeight = 52.dp)
@@ -203,7 +201,7 @@ private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun DayGrid(selected: Int, onSelect: (Int) -> Unit) {
     val colors = zenithColors()
-    val view = LocalView.current
+    val haptics = rememberHaptics()
     ZenithCard {
         (MonthStartDay.MIN..MonthStartDay.MAX).chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
@@ -217,7 +215,7 @@ private fun DayGrid(selected: Int, onSelect: (Int) -> Unit) {
                             .clip(CircleShape)
                             .background(if (chosen) colors.primaryStrong else colors.surfaceRaised)
                             .selectable(selected = chosen, role = Role.RadioButton) {
-                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                haptics.tick()
                                 onSelect(day)
                             }
                             .semantics { contentDescription = "Day $day" },

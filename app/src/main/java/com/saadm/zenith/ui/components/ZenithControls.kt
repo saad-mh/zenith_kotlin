@@ -1,9 +1,8 @@
 package com.saadm.zenith.ui.components
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.shape.RoundedCornerShape
-import android.view.HapticFeedbackConstants
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
@@ -44,15 +43,14 @@ fun FilterChip(
     val colors = zenithColors()
     val shape = RoundedCornerShape(percent = 50)
     val content = if (selected) colors.onStrong else colors.ink
-    // performHapticFeedback stays silent when the system's touch feedback is off.
-    val view = LocalView.current
+    val haptics = rememberHaptics()
     Row(
         modifier = modifier
             .defaultMinSize(minHeight = 44.dp)
             .clip(shape)
             .background(if (selected) colors.primaryStrong else colors.surfaceSunken, shape)
             .selectable(selected = selected, role = Role.Checkbox) {
-                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                haptics.tick()
                 onClick()
             }
             .padding(horizontal = ZenithSpacing.space3),
@@ -67,7 +65,9 @@ fun FilterChip(
         Text(
             text = label,
             style = ZenithType.body.copy(fontWeight = FontWeight.Medium),
-            color = content
+            color = content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -87,7 +87,7 @@ fun SegmentedControl(
     val stacked = LocalDensity.current.fontScale >= 1.5f
     val outer = if (stacked) MaterialTheme.shapes.large else RoundedCornerShape(percent = 50)
     val segment = outer
-    val view = LocalView.current
+    val haptics = rememberHaptics()
     val container = modifier
         .fillMaxWidth()
         .clip(outer)
@@ -102,7 +102,7 @@ fun SegmentedControl(
                 .clip(segment)
                 .background(if (!isSelected) Color.Transparent else if (colors.isDark) colors.border else colors.surface, segment)
                                 .selectable(selected = isSelected, role = Role.Tab) {
-                    if (!isSelected) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    if (!isSelected) haptics.tick()
                     onSelect(index)
                 },
             contentAlignment = Alignment.Center

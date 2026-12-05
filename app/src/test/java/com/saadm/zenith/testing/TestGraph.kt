@@ -1,5 +1,10 @@
 package com.saadm.zenith.testing
 
+import com.saadm.zenith.domain.usecase.ObserveSharedBalances
+import com.saadm.zenith.domain.usecase.ObserveSpendByCategory
+import com.saadm.zenith.domain.usecase.ObserveSixMonthTrend
+import com.saadm.zenith.domain.usecase.ObserveMonthSummary
+import com.saadm.zenith.ui.insights.InsightsViewModel
 import android.os.Looper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.SavedStateHandle
@@ -70,6 +75,12 @@ class TestGraph {
     fun budgets() = BudgetsViewModel(
         settings, budgets, categories, ObserveMonthBudgets(budgets, transactions), SuggestBudgets(transactions),
         SaveBudget(budgets), HideBudget(budgets), CopyBudgetsFromPreviousMonth(budgets)
+    )
+
+    fun insights() = InsightsViewModel(
+        settings, ObserveMonthSummary(transactions), ObserveMonthBudgets(budgets, transactions),
+        ObserveSixMonthTrend(transactions), ObserveSpendByCategory(transactions),
+        ObserveSharedBalances(payees, transactions), transactions, names
     )
 
     fun categoriesViewModel() = CategoriesViewModel(categories, transactions, settings)

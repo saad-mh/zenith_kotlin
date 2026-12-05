@@ -58,4 +58,23 @@ class AddFormTest {
         assertNull(suggestCategory("Th", history, setOf(1, 2, 3)))
         assertNull(suggestCategory("Metro", history, setOf(1)))
     }
+
+    @Test
+    fun amountButtonLeadsWhereTheEntryNeeds() {
+        fun next(entry: AddForm, isEdit: Boolean = false, isRepeat: Boolean = false) = entry.amountNext(isEdit, isRepeat)
+        val split = form.copy(split = true)
+        val due = form.copy(type = TxnType.DUE_TO)
+        val paid = form.copy(type = TxnType.SETTLEMENT_FROM, payeeId = 1)
+
+        assertEquals(AmountNext.Save, next(form))
+        assertEquals(AmountNext.Save, next(form.copy(type = TxnType.INCOME, split = true)))
+        assertEquals(AmountNext.Sharing, next(split))
+        assertEquals(AmountNext.Sharing, next(split, isRepeat = true))
+        assertEquals(AmountNext.Save, next(split, isEdit = true))
+        assertEquals(AmountNext.Person, next(due))
+        assertEquals(AmountNext.Person, next(paid))
+        assertEquals(AmountNext.Save, next(paid, isEdit = true))
+        assertEquals(AmountNext.Save, next(paid, isRepeat = true))
+        assertEquals(AmountNext.Person, next(due, isEdit = true))
+    }
 }

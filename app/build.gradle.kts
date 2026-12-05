@@ -7,16 +7,18 @@ plugins {
     id("com.google.dagger.hilt.android")
 }
 
-// The minor version goes up by one every time an APK or bundle is built; commit version.properties with the change.
+// The version is major.minor.build. major and minor are the release, raised by hand. build goes up by one every
+// time an APK or bundle is built and never starts over; commit version.properties with the change.
 val versionFile = rootProject.file("version.properties")
-// -PkeepVersion builds the number already in the file, e.g. to sign a release as exactly 2.0.
+// -PkeepVersion builds the number already in the file, e.g. to sign a release as the one just tested.
 val buildsApp = !project.hasProperty("keepVersion") && gradle.startParameter.taskNames.any { task ->
     listOf("assemble", "bundle", "install", "build").any { task.substringAfterLast(':').startsWith(it) }
 }
 val versions = versionFile.readLines().filter { "=" in it }.associate { it.substringBefore('=') to it.substringAfter('=').trim().toInt() }
 val majorVersion = versions.getValue("major")
-val minorVersion = versions.getValue("minor") + if (buildsApp) 1 else 0
-if (buildsApp) versionFile.writeText("major=$majorVersion\nminor=$minorVersion\n")
+val minorVersion = versions.getValue("minor")
+val buildNumber = versions.getValue("build") + if (buildsApp) 1 else 0
+if (buildsApp) versionFile.writeText("major=$majorVersion\nminor=$minorVersion\nbuild=$buildNumber\n")
 
 // Release signing is read from a file kept out of git. Without it the release APK is left unsigned.
 val keystoreFile = rootProject.file("keystore.properties")
@@ -34,8 +36,9 @@ android {
         applicationId = "com.saadm.zenith"
         minSdk = 31
         targetSdk = 36
-        versionCode = majorVersion * 1000 + minorVersion
-        versionName = "$majorVersion.$minorVersion"
+        // Android and Play need this to rise with every update, which build alone guarantees.
+        versionCode = majorVersion * 1000 + buildNumber
+        versionName = "$majorVersion.$minorVersion.$buildNumber"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
