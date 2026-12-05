@@ -98,7 +98,7 @@ class LocalBackupImpl(
     // Children first, so no foreign key ever points at a missing row.
     private fun wipeTables() {
         val sqlite = db.openHelper.writableDatabase
-        listOf("transactions", "budgets", "payees", "accounts", "categories").forEach { table ->
+        listOf("sms_records", "sms_rules", "transactions", "budgets", "payees", "accounts", "categories").forEach { table ->
             sqlite.execSQL("DELETE FROM $table")
         }
     }

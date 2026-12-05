@@ -1,6 +1,8 @@
 package com.saadm.zenith.domain.sms
 
 import com.saadm.zenith.data.entity.PayeeEntity
+import com.saadm.zenith.data.entity.SmsRecordEntity
+import com.saadm.zenith.data.entity.SmsRuleEntity
 import com.saadm.zenith.data.entity.TransactionEntity
 import com.saadm.zenith.data.entity.TxnType
 import java.time.LocalDate
@@ -40,13 +42,13 @@ class SmsMatcherTest {
     ) = TransactionEntity(id, amount, type, at, created, created, 1, payee, account, note, null)
 
     private val ravi = PayeeEntity(7, "Ravi Kumar", null, null, "ravi@testaxis", 0)
-    private val rules = listOf(SmsRule("1111", accountId = 1), SmsRule("2222", accountId = 2))
+    private val rules = listOf(SmsRuleEntity("1111", accountId = 1), SmsRuleEntity("2222", accountId = 2))
 
     private fun review(
         vararg messages: SmsMessage,
         ledger: List<TransactionEntity> = emptyList(),
-        records: List<SmsRecord> = emptyList(),
-        rules: List<SmsRule> = this.rules,
+        records: List<SmsRecordEntity> = emptyList(),
+        rules: List<SmsRuleEntity> = this.rules,
     ) = SmsMatcher.review(messages.toList(), records, ledger, listOf(ravi), rules, today, ZoneOffset.UTC)
 
     private fun SmsReview.groups() = rows.map { it.group }
@@ -58,7 +60,7 @@ class SmsMatcherTest {
 
     @Test
     fun aRememberedMessageIsNotOfferedAgain() {
-        val records = listOf(SmsRecord("a", noon), SmsRecord("pasted"))
+        val records = listOf(SmsRecordEntity("a", noon), SmsRecordEntity("pasted"))
         val result = review(sms("a"), sms("pasted", at = noon + day), sms("a", at = noon + day), records = records)
         assertEquals(listOf("a", "pasted"), result.seen.map { it.textHash })
         // The same words arriving at another time are a new payment.
@@ -67,7 +69,7 @@ class SmsMatcherTest {
 
     @Test
     fun aRememberedReferenceCoversTheOtherSendersMessage() {
-        val records = listOf(SmsRecord("x", refNo = "999", amount = 2000, isDebit = true))
+        val records = listOf(SmsRecordEntity("x", refNo = "999", amount = 2000, isDebit = true))
         assertEquals(1, review(sms("b", ref = "999"), records = records).seen.size)
         assertEquals(0, review(sms("b", ref = "999", isDebit = false), records = records).seen.size)
     }
@@ -90,7 +92,7 @@ class SmsMatcherTest {
             listOf(SmsGroup.NEW, SmsGroup.NEW),
             review(sms("a"), sms("b", sender = "VM-APP", at = noon + 11 * minute)).groups(),
         )
-        val records = listOf(SmsRecord("x", noon, "VM-APP", amount = 2000, isDebit = true))
+        val records = listOf(SmsRecordEntity("x", noon, "VM-APP", amount = 2000, isDebit = true))
         assertEquals(listOf(SmsGroup.POSSIBLE_DUPLICATE), review(sms("a"), records = records).groups())
     }
 
@@ -106,7 +108,7 @@ class SmsMatcherTest {
         val byRule = review(
             sms("a", counterparty = "SHOP PVT"),
             ledger = listOf(entry(1, note = "Groceries")),
-            rules = listOf(SmsRule("shop pvt", name = "Groceries")),
+            rules = listOf(SmsRuleEntity("shop pvt", name = "Groceries")),
         )
         assertEquals(listOf(SmsGroup.IN_LEDGER), byRule.groups())
     }
@@ -138,7 +140,7 @@ class SmsMatcherTest {
     fun oneEntryMatchesOneMessage() {
         val result = review(sms("a", account = "1111"), sms("b", account = "1111"), ledger = listOf(entry(1, account = 1)))
         assertEquals(listOf(SmsGroup.IN_LEDGER, SmsGroup.NEW), result.groups())
-        val linked = listOf(SmsRecord("old", txnId = 1))
+        val linked = listOf(SmsRecordEntity("old", txnId = 1))
         assertEquals(listOf(SmsGroup.NEW), review(sms("a"), ledger = listOf(entry(1)), records = linked).groups())
     }
 

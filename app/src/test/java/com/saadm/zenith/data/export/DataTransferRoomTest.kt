@@ -2,10 +2,14 @@ package com.saadm.zenith.data.export
 
 import androidx.room.Room
 import com.saadm.zenith.data.db.AppDatabase
+import com.saadm.zenith.data.repository.SmsRepoImpl
 import com.saadm.zenith.data.entity.AccountEntity
 import com.saadm.zenith.data.entity.AccountType
 import com.saadm.zenith.data.entity.CategoryEntity
 import com.saadm.zenith.data.entity.PayeeEntity
+import com.saadm.zenith.data.entity.SmsRecordEntity
+import com.saadm.zenith.data.entity.SmsRuleEntity
+import com.saadm.zenith.data.entity.SmsStatus
 import com.saadm.zenith.data.entity.TransactionEntity
 import com.saadm.zenith.data.entity.TxnType
 import com.saadm.zenith.domain.model.TxnFilter
@@ -71,6 +75,13 @@ class DataTransferRoomTest {
         txn(TxnType.INCOME, 99_900, 1_700_000_100_000, "=SUM(A1)")
         txn(TxnType.DUE_TO, 500_000, 1_700_000_200_000, null, payee = asha, account = null)
         txn(TxnType.SETTLEMENT_FROM, 20_000, 1_700_000_300_000, "part payment", payee = asha)
+        db.smsDao().remember(
+            listOf(
+                SmsRecordEntity("abc", receivedAt = 5, sender = "VM-TESTBK", refNo = "600000000001", amount = 100, isDebit = false, txnId = 1),
+                SmsRecordEntity("def", status = SmsStatus.IGNORED)
+            )
+        )
+        db.smsDao().upsertRule(SmsRuleEntity("1111", accountId = cash))
     }
 
     private suspend fun exportJson(now: Long = 1_234L): String {
@@ -116,6 +127,27 @@ class DataTransferRoomTest {
         assertTrue(csv.contains("SETTLEMENT_FROM"))
         assertFalse(csv.contains(",EXPENSE,"))
         assertFalse(csv.contains("DUE_TO"))
+    }
+
+    @Test
+    fun aVersion1FileIsStillRead() = runBlocking<Unit> {
+        val old = """{"format":"zenith","version":1,"payees":[{"id":4,"name":"Asha","avatarUri":null,"phone":null,"upiId":null,"createdAt":1,"isDeleted":false}]}"""
+        transfer.readJson(ByteArrayInputStream(old.toByteArray()))
+
+        assertEquals("Asha", db.payeeDao().getAll().single().name)
+        assertEquals(0, db.smsDao().records().size)
+    }
+
+    @Test
+    fun rememberingAMessageAgainReplacesItAndRuleKeysIgnoreCase() = runBlocking<Unit> {
+        val repo = SmsRepoImpl(db.smsDao())
+        repo.remember(listOf(SmsRecordEntity("a", status = SmsStatus.IGNORED), SmsRecordEntity("a", receivedAt = 5)))
+        repo.remember(listOf(SmsRecordEntity("a", txnId = 9)))
+
+        assertEquals(listOf(5L to null, null to 9L), repo.records().map { it.receivedAt to it.txnId })
+        repo.saveRule(SmsRuleEntity(" Shop Pvt ", name = "Old"))
+        repo.saveRule(SmsRuleEntity("shop pvt", name = "Groceries"))
+        assertEquals(listOf(SmsRuleEntity("shop pvt", name = "Groceries")), repo.rules())
     }
 
     @Test

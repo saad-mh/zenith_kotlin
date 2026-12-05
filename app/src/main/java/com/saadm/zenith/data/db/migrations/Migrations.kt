@@ -25,4 +25,20 @@ object Migrations {
             db.execSQL("ALTER TABLE accounts ADD COLUMN openingBalance INTEGER NOT NULL DEFAULT 0")
         }
     }
+
+    /** SMS import gets its two tables. Nothing existing changes. */
+    val MIGRATION_8_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `sms_records` (`textHash` TEXT NOT NULL, `receivedAt` INTEGER, " +
+                    "`sender` TEXT, `refNo` TEXT, `amount` INTEGER, `isDebit` INTEGER, `txnId` INTEGER, " +
+                    "`status` TEXT NOT NULL, `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL)"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_sms_records_textHash` ON `sms_records` (`textHash`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `sms_rules` (`key` TEXT NOT NULL, `name` TEXT, `payeeId` INTEGER, " +
+                    "`categoryId` INTEGER, `accountId` INTEGER, PRIMARY KEY(`key`))"
+            )
+        }
+    }
 }

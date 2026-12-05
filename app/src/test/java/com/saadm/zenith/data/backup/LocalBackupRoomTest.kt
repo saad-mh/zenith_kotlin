@@ -11,6 +11,9 @@ import com.saadm.zenith.data.entity.BudgetEntity
 import com.saadm.zenith.data.entity.BudgetPeriod
 import com.saadm.zenith.data.entity.CategoryEntity
 import com.saadm.zenith.data.entity.PayeeEntity
+import com.saadm.zenith.data.entity.SmsRecordEntity
+import com.saadm.zenith.data.entity.SmsRuleEntity
+import com.saadm.zenith.data.entity.SmsStatus
 import com.saadm.zenith.data.entity.TransactionEntity
 import com.saadm.zenith.data.entity.TxnType
 import com.saadm.zenith.data.export.DataTransferImpl
@@ -83,6 +86,13 @@ class LocalBackupRoomTest {
         db.budgetDao().upsert(
             BudgetEntity(categoryId = null, limitAmount = 2_000_000, periodType = BudgetPeriod.MONTHLY, startDate = 1_700_000_000_000, endDate = 1_702_000_000_000)
         )
+        db.smsDao().remember(
+            listOf(
+                SmsRecordEntity("abc", receivedAt = 5, sender = "VM-TESTBK", refNo = "600000000001", amount = 100, isDebit = false, txnId = 1),
+                SmsRecordEntity("def", status = SmsStatus.IGNORED)
+            )
+        )
+        db.smsDao().upsertRule(SmsRuleEntity("1111", accountId = cash))
     }
 
     private suspend fun exportJson(): String {
@@ -106,6 +116,9 @@ class LocalBackupRoomTest {
 
         backup.deleteAllData("DELETE")
         assertEquals(0, db.transactionDao().observeAllActive().first().size)
+        assertEquals(0, db.smsDao().records().size + db.smsDao().rules().size)
+        // Something remembered since the backup does not survive a restore.
+        db.smsDao().upsertRule(SmsRuleEntity("9999"))
 
         backup.restoreBackup(ByteArrayInputStream(encrypted), passphrase.toCharArray(), replaceEverything = true)
 

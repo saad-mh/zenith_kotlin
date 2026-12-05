@@ -8,6 +8,7 @@ import com.saadm.zenith.data.backup.LocalBackupImpl
 import com.saadm.zenith.data.repository.AccountRepoImpl
 import com.saadm.zenith.data.repository.CategoryRepoImpl
 import com.saadm.zenith.data.repository.PayeeRepoImpl
+import com.saadm.zenith.data.repository.SmsRepoImpl
 import com.saadm.zenith.data.repository.TransactionRepoImpl
 import com.saadm.zenith.domain.repository.BudgetRepo
 import com.saadm.zenith.domain.backup.LocalBackup
@@ -15,6 +16,7 @@ import com.saadm.zenith.domain.export.DataTransfer
 import com.saadm.zenith.domain.repository.AccountRepo
 import com.saadm.zenith.domain.repository.CategoryRepo
 import com.saadm.zenith.domain.repository.PayeeRepo
+import com.saadm.zenith.domain.repository.SmsRepo
 import com.saadm.zenith.domain.repository.TransactionRepo
 import dagger.Binds
 import dagger.Module
@@ -48,6 +50,10 @@ abstract class RepositoryModule {
 	@Binds
 	@Singleton
 	abstract fun bindAccountRepo(impl: AccountRepoImpl): AccountRepo
+
+	@Binds
+	@Singleton
+	abstract fun bindSmsRepo(impl: SmsRepoImpl): SmsRepo
 
 	@Binds
 	@Singleton

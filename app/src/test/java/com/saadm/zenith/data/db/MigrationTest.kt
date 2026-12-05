@@ -45,7 +45,9 @@ class MigrationTest {
             close()
         }
         // Also checks that the result matches the current schema exactly.
-        return helper.runMigrationsAndValidate(name, 8, true, Migrations.MIGRATION_6_7, Migrations.MIGRATION_7_8)
+        return helper.runMigrationsAndValidate(
+            name, 9, true, Migrations.MIGRATION_6_7, Migrations.MIGRATION_7_8, Migrations.MIGRATION_8_9
+        )
     }
 
     private fun check(db: SupportSQLiteDatabase) {
@@ -53,6 +55,7 @@ class MigrationTest {
         assertEquals(0L, db.long("SELECT openingBalance FROM accounts WHERE id = 1"))
         // 500 owed, 200 settled: the rebuilt view nets the two.
         assertEquals(300L, db.long("SELECT dueToAmount - dueFromAmount FROM payee_balances WHERE id = 1"))
+        assertEquals(0L, db.long("SELECT COUNT(*) FROM sms_records") + db.long("SELECT COUNT(*) FROM sms_rules"))
     }
 
     @Test
@@ -60,6 +63,9 @@ class MigrationTest {
 
     @Test
     fun fromVersion7KeepsData() = check(upgradeFrom(7))
+
+    @Test
+    fun fromVersion8KeepsData() = check(upgradeFrom(8))
 
     // The helper compares the name it is given with the file path it opens, so pass the path.
     private val name get() = InstrumentationRegistry.getInstrumentation().targetContext.getDatabasePath("migration-test").path

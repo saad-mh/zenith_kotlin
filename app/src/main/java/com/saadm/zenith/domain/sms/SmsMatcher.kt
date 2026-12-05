@@ -1,6 +1,8 @@
 package com.saadm.zenith.domain.sms
 
 import com.saadm.zenith.data.entity.PayeeEntity
+import com.saadm.zenith.data.entity.SmsRecordEntity
+import com.saadm.zenith.data.entity.SmsRuleEntity
 import com.saadm.zenith.data.entity.TransactionEntity
 import com.saadm.zenith.data.entity.TxnType
 import java.security.MessageDigest
@@ -12,26 +14,6 @@ import kotlin.math.abs
 
 /** One read message. [sender] and [receivedAt] are null for a pasted or shared one. */
 data class SmsMessage(val textHash: String, val txn: SmsTxn, val sender: String? = null, val receivedAt: Long? = null)
-
-/** A message that was imported, linked or ignored before. [txnId] is the ledger entry it stands for. */
-data class SmsRecord(
-    val textHash: String,
-    val receivedAt: Long? = null,
-    val sender: String? = null,
-    val refNo: String? = null,
-    val amount: Long? = null,
-    val isDebit: Boolean? = null,
-    val txnId: Long? = null,
-)
-
-/** What the user once chose for a counterparty or for account digits, held under [key]. */
-data class SmsRule(
-    val key: String,
-    val name: String? = null,
-    val payeeId: Long? = null,
-    val categoryId: Long? = null,
-    val accountId: Long? = null,
-)
 
 enum class SmsGroup { NEW, POSSIBLE_DUPLICATE, NEEDS_LOOK, IN_LEDGER }
 
@@ -72,10 +54,10 @@ object SmsMatcher {
 
     fun review(
         messages: List<SmsMessage>,
-        records: List<SmsRecord>,
+        records: List<SmsRecordEntity>,
         ledger: List<TransactionEntity>,
         payees: List<PayeeEntity>,
-        rules: List<SmsRule>,
+        rules: List<SmsRuleEntity>,
         today: LocalDate,
         zone: ZoneId = ZoneId.systemDefault(),
     ): SmsReview {
@@ -99,7 +81,7 @@ object SmsMatcher {
         return SmsReview(rows, seen)
     }
 
-    private fun seenBefore(message: SmsMessage, records: List<SmsRecord>) = records.any { record ->
+    private fun seenBefore(message: SmsMessage, records: List<SmsRecordEntity>) = records.any { record ->
         val sameText = record.textHash == message.textHash &&
             (record.receivedAt == null || message.receivedAt == null || record.receivedAt == message.receivedAt)
         val sameReference = message.txn.refNo != null && record.refNo == message.txn.refNo &&
@@ -128,7 +110,7 @@ object SmsMatcher {
             }
 
     /** Two senders, the same money, minutes apart and no shared reference: probably one payment. */
-    private fun markSecondReports(rows: MutableList<SmsRow>, records: List<SmsRecord>) {
+    private fun markSecondReports(rows: MutableList<SmsRow>, records: List<SmsRecordEntity>) {
         val paired = mutableSetOf<Int>()
         rows.indices.forEach { later ->
             val row = rows[later]
@@ -161,10 +143,10 @@ object SmsMatcher {
 
     private fun matchLedger(
         rows: MutableList<SmsRow>,
-        records: List<SmsRecord>,
+        records: List<SmsRecordEntity>,
         ledger: List<TransactionEntity>,
         payees: List<PayeeEntity>,
-        ruleFor: Map<String, SmsRule>,
+        ruleFor: Map<String, SmsRuleEntity>,
         today: LocalDate,
         zone: ZoneId,
     ) {
@@ -238,7 +220,7 @@ object SmsMatcher {
         counterparty: String?,
         entry: TransactionEntity,
         payee: PayeeEntity?,
-        ruleFor: Map<String, SmsRule>,
+        ruleFor: Map<String, SmsRuleEntity>,
     ): Boolean {
         if (counterparty == null) return false
         val rule = ruleFor[counterparty.lowercase()]
