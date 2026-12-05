@@ -53,7 +53,8 @@ class Pushes(
     val settingsPage: (SettingsPage) -> Unit,
     val edit: (Long) -> Unit,
     val repeat: (Long) -> Unit,
-    val pasteSms: (String) -> Unit
+    val pasteSms: (String) -> Unit,
+    val smsImport: () -> Unit
 )
 
 private fun tabIndex(entry: NavBackStackEntry): Int =
@@ -136,7 +137,8 @@ fun TabsPage(pushes: Pushes, transitionDurationMillis: Int, transitionStyle: Tra
                         onOpenCategories = pushes.categories,
                         onOpenPayees = pushes.payees,
                         onOpenBudgets = pushes.budgets,
-                        onPasteMessage = pushes.pasteSms
+                        onPasteMessage = pushes.pasteSms,
+                        onImportSms = pushes.smsImport
                     )
                 }
             }

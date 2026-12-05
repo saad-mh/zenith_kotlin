@@ -140,7 +140,7 @@ class DataTransferRoomTest {
 
     @Test
     fun rememberingAMessageAgainReplacesItAndRuleKeysIgnoreCase() = runBlocking<Unit> {
-        val repo = SmsRepoImpl(db.smsDao())
+        val repo = SmsRepoImpl(db)
         repo.remember(listOf(SmsRecordEntity("a", status = SmsStatus.IGNORED), SmsRecordEntity("a", receivedAt = 5)))
         repo.remember(listOf(SmsRecordEntity("a", txnId = 9)))
 

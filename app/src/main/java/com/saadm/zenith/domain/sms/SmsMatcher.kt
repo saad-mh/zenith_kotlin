@@ -13,7 +13,16 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 /** One read message. [sender] and [receivedAt] are null for a pasted or shared one. */
-data class SmsMessage(val textHash: String, val txn: SmsTxn, val sender: String? = null, val receivedAt: Long? = null)
+data class SmsMessage(
+    val textHash: String,
+    val txn: SmsTxn,
+    val sender: String? = null,
+    val receivedAt: Long? = null,
+    /** The account the user chose, which wins over what the digits are known as. */
+    val accountId: Long? = null,
+    /** Not to be suggested as one side of a transfer. */
+    val separate: Boolean = false
+)
 
 enum class SmsGroup { NEW, POSSIBLE_DUPLICATE, NEEDS_LOOK, IN_LEDGER }
 
@@ -67,7 +76,7 @@ object SmsMatcher {
             SmsRow(
                 messages = group,
                 txn = txn,
-                accountId = txn.account?.let { ruleFor[it]?.accountId },
+                accountId = group.firstNotNullOfOrNull { it.accountId } ?: txn.account?.let { ruleFor[it]?.accountId },
                 group = when {
                     txn.needsLook -> SmsGroup.NEEDS_LOOK
                     txn.isRefund -> SmsGroup.POSSIBLE_DUPLICATE
@@ -235,7 +244,8 @@ object SmsMatcher {
      * is surely a saved transfer, the other side links to that transfer's other row.
      */
     private fun suggestTransfers(rows: MutableList<SmsRow>) {
-        fun free(row: SmsRow) = !row.txn.needsLook && !row.txn.isRefund && row.sameAs == null && row.transferWith == null
+        fun free(row: SmsRow) = !row.txn.needsLook && !row.txn.isRefund && row.sameAs == null && row.transferWith == null &&
+            row.messages.none { it.separate }
         rows.indices.forEach { out ->
             val debit = rows[out]
             if (!free(debit) || debit.txn.isDebit != true) return@forEach

@@ -9,6 +9,8 @@ import com.saadm.zenith.data.repository.AccountRepoImpl
 import com.saadm.zenith.data.repository.CategoryRepoImpl
 import com.saadm.zenith.data.repository.PayeeRepoImpl
 import com.saadm.zenith.data.repository.SmsRepoImpl
+import com.saadm.zenith.data.sms.InboxSmsSource
+import com.saadm.zenith.domain.sms.SmsSource
 import com.saadm.zenith.data.repository.TransactionRepoImpl
 import com.saadm.zenith.domain.repository.BudgetRepo
 import com.saadm.zenith.domain.backup.LocalBackup
@@ -50,6 +52,10 @@ abstract class RepositoryModule {
 	@Binds
 	@Singleton
 	abstract fun bindAccountRepo(impl: AccountRepoImpl): AccountRepo
+
+	@Binds
+	@Singleton
+	abstract fun bindSmsSource(impl: InboxSmsSource): SmsSource
 
 	@Binds
 	@Singleton

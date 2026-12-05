@@ -32,6 +32,7 @@ sealed class Destination(val route: String) {
     data object Transactions : Destination("transactions?$MONTHS_BACK_ARG={$MONTHS_BACK_ARG}")
     data object Payees : Destination("people")
     data object Categories : Destination("categories")
+    data object SmsImport : Destination("sms_import")
     data object AddTransaction : Destination("add?$TXN_ID_ARG={$TXN_ID_ARG}&$REPEAT_ARG={$REPEAT_ARG}&$SMS_ARG={$SMS_ARG}")
     data object PayeeDetails : Destination("payee_details/{$PAYEE_ID_ARG}")
     data object SettingsDetail : Destination("settings_page/{$SETTINGS_PAGE_ARG}")

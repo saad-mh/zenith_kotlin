@@ -168,6 +168,7 @@ class BudgetUseCasesTest {
         }
 
         override fun observeAllActive(): Flow<List<TransactionEntity>> = flowOf(items.toList())
+        override suspend fun all(): List<TransactionEntity> = items.toList()
         override suspend fun deleteAll(transactions: List<TransactionEntity>) {
             items.removeAll(transactions.toSet())
         }

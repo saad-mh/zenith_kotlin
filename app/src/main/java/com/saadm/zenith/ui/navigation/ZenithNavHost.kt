@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.saadm.zenith.ui.sms.SharedSmsSheet
+import com.saadm.zenith.ui.sms.SmsImportScreen
 import com.saadm.zenith.ui.sms.SharedSmsViewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
@@ -102,7 +103,8 @@ fun ZenithApp(
         settingsPage = { page -> push(Destination.settingsRoute(page.name)) },
         edit = { id -> push(Destination.editRoute(id)) },
         repeat = { id -> push(Destination.repeatRoute(id)) },
-        pasteSms = sms::check
+        pasteSms = sms::check,
+        smsImport = { push(Destination.SmsImport.route) }
     )
 
     NavHost(
@@ -129,6 +131,7 @@ fun ZenithApp(
             val page = SettingsPage.entries.firstOrNull { it.name == name } ?: SettingsPage.Appearance
             Page { SettingsPageScreen(page, onBack = back) }
         }
+        composable(Destination.SmsImport.route) { Page { SmsImportScreen(onBack = back) } }
         composable(Destination.Budgets.route) { Page { BudgetsScreen(onBack = back) } }
         composable(
             route = Destination.Transactions.route,

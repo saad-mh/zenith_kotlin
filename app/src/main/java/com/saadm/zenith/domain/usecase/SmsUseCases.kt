@@ -54,7 +54,7 @@ class CheckSharedSms @Inject constructor(
 /** Notes what was done with a message, so it is not offered again and the next one fills itself in. */
 class RememberSms @Inject constructor(private val sms: SmsRepo) {
 
-    suspend operator fun invoke(message: SmsMessage, txnId: Long, status: SmsStatus) = sms.remember(
+    suspend operator fun invoke(message: SmsMessage, txnId: Long?, status: SmsStatus) = sms.remember(
         listOf(
             SmsRecordEntity(
                 textHash = message.textHash,

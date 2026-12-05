@@ -8,6 +8,9 @@ interface TransactionRepo {
 
     fun observeAllActive(): Flow<List<TransactionEntity>>
 
+    /** The same rows read once, which is safe inside a database transaction. */
+    suspend fun all(): List<TransactionEntity>
+
 
     /** Hard delete: the row is removed, not flagged. */
     suspend fun delete(transaction: TransactionEntity)

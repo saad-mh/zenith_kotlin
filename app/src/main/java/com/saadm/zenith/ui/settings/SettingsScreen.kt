@@ -63,7 +63,8 @@ private class SettingsActions(
     val budgets: () -> Unit,
     val fillCategory: (Boolean) -> Unit,
     val haptics: (Boolean) -> Unit,
-    val paste: () -> Unit
+    val paste: () -> Unit,
+    val importSms: () -> Unit
 )
 
 @Composable
@@ -73,6 +74,7 @@ fun SettingsScreen(
     onOpenPayees: () -> Unit,
     onOpenBudgets: () -> Unit,
     onPasteMessage: (String) -> Unit = {},
+    onImportSms: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -115,7 +117,8 @@ fun SettingsScreen(
         budgets = onOpenBudgets,
         fillCategory = viewModel::setFillCategory,
         haptics = viewModel::setHaptics,
-        paste = { onPasteMessage(context.clipboardText()) }
+        paste = { onPasteMessage(context.clipboardText()) },
+        importSms = onImportSms
     )
     SettingsContent(
         state = loaded,
@@ -171,7 +174,7 @@ fun SettingsScreen(
         SettingsDialog.Privacy -> ActionSheet(
             title = "Privacy",
             message = "Zenith has no account, no sign-in, no bank link and no internet permission. Your data is " +
-                "stored on this device. It leaves when you export, back up or share it yourself. If Android's " +
+                "stored on this device. SMS access is optional: messages are read here, only when you scan. It leaves when you export, back up or share it yourself. If Android's " +
                 "backup is turned on for this phone, Android may also include it in your Google account backup " +
                 "or in a transfer to a new phone.",
             dismissLabel = "Close",
@@ -257,6 +260,7 @@ private fun SettingsContent(
         }
 
         SettingsGroup("Data") {
+            SettingsRow(Lu.lucide_ic_message_square_text, Tile.Teal, "Import from SMS", onClick = actions.importSms)
             SettingsRow(Lu.lucide_ic_clipboard_paste, Tile.Orange, "Paste a bank message", onClick = actions.paste)
             SettingsRow(Lu.lucide_ic_shield, Tile.Green, "Privacy", onClick = { actions.open(SettingsDialog.Privacy) })
             SettingsRow(Lu.lucide_ic_file_text, Tile.Teal, "Export transactions", value = "CSV", onClick = actions.exportCsv)
@@ -352,6 +356,6 @@ internal fun DeleteAllSheet(onDismiss: () -> Unit, onConfirm: (String) -> Unit) 
 @Preview
 @Composable
 internal fun SettingsPreview() {
-    val actions = SettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    val actions = SettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     PalettePreview { SettingsContent(SettingsState(AppPreferences(), emptyList()), actions, debugTools = {}) }
 }

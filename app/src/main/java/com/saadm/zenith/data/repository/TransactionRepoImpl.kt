@@ -13,6 +13,8 @@ class TransactionRepoImpl @Inject constructor(
 
     override fun observeAllActive(): Flow<List<TransactionEntity>> = dao.observeAllActive()
 
+    override suspend fun all(): List<TransactionEntity> = dao.allActive()
+
 
     override suspend fun delete(transaction: TransactionEntity) = dao.delete(transaction)
 
