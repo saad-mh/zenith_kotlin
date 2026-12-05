@@ -1,5 +1,6 @@
 package com.saadm.zenith.ui.update
 
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.saadm.zenith.data.preferences.AppPreferencesStore
@@ -10,6 +11,7 @@ import com.saadm.zenith.domain.update.checkIsDue
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +42,12 @@ class UpdateViewModel @Inject constructor(
     val state: StateFlow<UpdateState?> = _state.asStateFlow()
 
     private var job: Job? = null
+
+    val confirm: StateFlow<Intent?> = InstallEvents.confirm.asStateFlow()
+
+    fun confirmShown() {
+        InstallEvents.confirm.value = null
+    }
 
     init {
         viewModelScope.launch {
@@ -83,7 +91,7 @@ class UpdateViewModel @Inject constructor(
         job = attempt("The update could not be downloaded.") {
             val apk = updater.download(update)
             _state.value = UpdateState.Installing
-            updater.install(apk)
+            job = attempt("The update could not be installed.") { updater.install(apk) }
         }
     }
 
@@ -104,6 +112,8 @@ class UpdateViewModel @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // A call cut short by Cancel may fail rather than cancel; that is not news.
+            ensureActive()
             if (failure != null) _state.value = UpdateState.Failed(failure)
         }
     }

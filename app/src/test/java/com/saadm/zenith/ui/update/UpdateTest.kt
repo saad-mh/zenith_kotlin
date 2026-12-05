@@ -1,7 +1,11 @@
 package com.saadm.zenith.ui.update
 
 import com.saadm.zenith.data.update.AppUpdater
+import android.content.Intent
+import android.content.pm.PackageInstaller
 import com.saadm.zenith.data.update.InstallEvents
+import com.saadm.zenith.data.update.InstallReceiver
+import com.saadm.zenith.data.update.explain
 import com.saadm.zenith.data.update.UpdateSource
 import com.saadm.zenith.domain.update.AppUpdate
 import com.saadm.zenith.domain.update.RELEASES_URL
@@ -10,6 +14,7 @@ import com.saadm.zenith.domain.update.checkIsDue
 import com.saadm.zenith.domain.update.parseManifest
 import com.saadm.zenith.testing.TestGraph
 import com.saadm.zenith.testing.awaitUntil
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -35,7 +40,7 @@ class UpdateTest {
 
     @After
     fun tearDown() {
-        InstallEvents.failure.value = null
+        InstallEvents.clear()
         graph.close()
     }
 
@@ -66,7 +71,57 @@ class UpdateTest {
         val good = updater().latest()
         assertEquals(apk.toList(), updater().download(good).readBytes().toList())
         assertTrue(runCatching { updater().download(good.copy(sha256 = "0".repeat(64))) }.isFailure)
-        assertTrue(!File(RuntimeEnvironment.getApplication().cacheDir, "update.apk").exists())
+        assertTrue(leftovers().isEmpty())
+    }
+
+    private fun leftovers() = RuntimeEnvironment.getApplication().cacheDir.listFiles().orEmpty()
+        .filter { it.name.startsWith("update") }
+
+    @Test
+    fun aNewDownloadClearsWhatAnEarlierOneLeft() = runBlocking {
+        File(RuntimeEnvironment.getApplication().cacheDir, "update123.apk").writeText("half")
+        val file = updater().download(updater().latest())
+        assertEquals(listOf(file.name), leftovers().map { it.name })
+    }
+
+    @Test
+    fun androidsAnswerIsPutPlainly() {
+        assertEquals("The update was cancelled.", explain(PackageInstaller.STATUS_FAILURE_ABORTED, "INSTALL_FAILED_ABORTED: User rejected"))
+        assertTrue(explain(PackageInstaller.STATUS_FAILURE_ABORTED, "INSTALL_FAILED_VERIFICATION_FAILURE").startsWith("Play Protect"))
+    }
+
+    @Test
+    fun androidsQuestionWaitsForAScreen() {
+        val question = Intent("confirm")
+        InstallReceiver().onReceive(
+            RuntimeEnvironment.getApplication(),
+            Intent().putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_PENDING_USER_ACTION)
+                .putExtra(Intent.EXTRA_INTENT, question)
+        )
+        assertEquals("confirm", InstallEvents.confirm.value?.action)
+    }
+
+    @Test
+    fun cancellingADownloadSaysNothingAndAFailedInstallSaysSo() {
+        val gate = CompletableDeferred<Unit>()
+        val fake = object : Updater by Fake(installedVersion = 1) {
+            override suspend fun download(update: AppUpdate): File {
+                gate.await()
+                return File("update.apk")
+            }
+
+            override suspend fun install(apk: File): Unit = error("no session")
+        }
+        val model = UpdateViewModel(fake, graph.preferences)
+        val update = AppUpdate(9001, "9.0.1", "", "", "")
+        model.install(update)
+        assertEquals(UpdateState.Downloading, model.state.value)
+        model.dismiss()
+        assertNull(model.state.value)
+
+        gate.complete(Unit)
+        model.install(update)
+        awaitUntil { model.state.value == UpdateState.Failed("The update could not be installed.") }
     }
 
     @Test

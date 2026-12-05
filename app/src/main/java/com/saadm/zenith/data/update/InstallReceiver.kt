@@ -7,23 +7,45 @@ import android.content.pm.PackageInstaller
 import androidx.core.content.IntentCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Why the last install did not happen, for whoever is on screen. */
+/** What Android said about an install, for whoever is on screen. */
 object InstallEvents {
+    /** Why it did not happen. */
     val failure = MutableStateFlow<String?>(null)
+
+    /** Android's own question, waiting for a screen to ask it from. */
+    val confirm = MutableStateFlow<Intent?>(null)
+
+    fun clear() {
+        failure.value = null
+        confirm.value = null
+    }
 }
 
 /** Hears from Android how an install went. Not exported: only the installer's PendingIntent reaches it. */
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-            PackageInstaller.STATUS_SUCCESS -> Unit
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java) ?: return
-                context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+        when (status) {
+            PackageInstaller.STATUS_SUCCESS -> InstallEvents.clear()
+            // Not started from here: Android blocks that when the app is behind another, and the question
+            // would be lost.
+            PackageInstaller.STATUS_PENDING_USER_ACTION ->
+                InstallEvents.confirm.value = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
+            else -> {
+                InstallEvents.confirm.value = null
+                InstallEvents.failure.value = explain(status, detail)
             }
-            PackageInstaller.STATUS_FAILURE_ABORTED -> InstallEvents.failure.value = "The update was cancelled."
-            PackageInstaller.STATUS_FAILURE_STORAGE -> InstallEvents.failure.value = "There is not enough space for the update."
-            else -> InstallEvents.failure.value = "Android did not accept the update."
         }
     }
+}
+
+internal fun explain(status: Int, detail: String): String = when {
+    "VERIFICATION" in detail -> "Play Protect or Android's verifier stopped the update."
+    status == PackageInstaller.STATUS_FAILURE_ABORTED -> "The update was cancelled."
+    status == PackageInstaller.STATUS_FAILURE_STORAGE -> "There is not enough space for the update."
+    status == PackageInstaller.STATUS_FAILURE_BLOCKED -> "Something on this phone blocked the update."
+    status == PackageInstaller.STATUS_FAILURE_CONFLICT -> "This update cannot replace the installed app."
+    status == PackageInstaller.STATUS_FAILURE_INVALID -> "The update file is not a valid app."
+    else -> "Android did not accept the update."
 }

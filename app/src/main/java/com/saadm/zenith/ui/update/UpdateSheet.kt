@@ -4,12 +4,24 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.platform.LocalContext
 import com.saadm.zenith.ui.components.ActionSheet
 
 @Composable
 fun UpdateSheet(state: UpdateState?, viewModel: UpdateViewModel) {
     val context = LocalContext.current
+    val confirm by viewModel.confirm.collectAsState()
+    // Android's question is asked once the app is in front, also if it arrived while it was not.
+    LifecycleResumeEffect(confirm) {
+        confirm?.let {
+            viewModel.confirmShown()
+            runCatching { context.startActivity(it) }
+        }
+        onPauseOrDispose {}
+    }
     when (state) {
         null -> Unit
         UpdateState.Checking -> ActionSheet(title = "Checking for updates…", onDismiss = viewModel::dismiss)
@@ -36,7 +48,12 @@ fun UpdateSheet(state: UpdateState?, viewModel: UpdateViewModel) {
             onDismiss = viewModel::dismiss
         )
         UpdateState.Downloading -> ActionSheet(title = "Downloading…", onDismiss = viewModel::dismiss)
-        UpdateState.Installing -> Notice("Installing…", "Zenith closes while it is replaced. Open it again afterwards.", viewModel)
+        UpdateState.Installing -> Notice(
+            "Installing…",
+            "Android may ask you to confirm. Zenith closes while it is replaced; open it again afterwards. " +
+                "If nothing happens, close this and check again.",
+            viewModel
+        )
         is UpdateState.Failed -> Notice("Update", state.why, viewModel)
     }
 }

@@ -60,7 +60,10 @@ class AppUpdater @Inject constructor(
     }
 
     override suspend fun download(update: AppUpdate): File = withContext(Dispatchers.IO) {
-        val file = File(context.cacheDir, "update.apk")
+        // Leftovers of a download that was cancelled or cut off by the app closing.
+        context.cacheDir.listFiles { _, name -> name.startsWith("update") && name.endsWith(".apk") }?.forEach { it.delete() }
+        // Its own file, so a cancelled download that is still winding down cannot delete the next one's.
+        val file = File.createTempFile("update", ".apk", context.cacheDir)
         var good = false
         try {
             val digest = MessageDigest.getInstance("SHA-256")
@@ -76,8 +79,10 @@ class AppUpdater @Inject constructor(
     override fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
 
     override suspend fun install(apk: File) = withContext(Dispatchers.IO) {
-        InstallEvents.failure.value = null
+        InstallEvents.clear()
         val installer = context.packageManager.packageInstaller
+        // A session left half written, or never answered, by an earlier try.
+        installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             // Refuses an APK that is some other app.
             setAppPackageName(context.packageName)
